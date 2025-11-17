@@ -1,0 +1,6 @@
+[submodule "lib/phh-dataset"]
+	path = lib/phh-dataset
+	url = https://github.com/uoftcprg/phh-dataset.git
+[submodule "lib/phs-dataset"]
+	path = lib/phs-dataset
+	url = https://github.com/uoftcprg/phs-dataset.git
