@@ -1,6 +1,6 @@
 ARFLAGS = rcv
-CXX = g++-14
-CXXFLAGS = -mbmi2 -std=c++23 -O3 -Wall -Wextra -Wpedantic -Iinclude
+CXX = g++
+CXXFLAGS = -mbmi2 -std=c++26 -O3 -Wall -Wextra -Wpedantic -Iinclude
 LDLIBS = -Llib -lpokerkit
 DIR = src
 SRCS = $(wildcard $(DIR)/*.cpp)

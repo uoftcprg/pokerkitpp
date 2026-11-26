@@ -128,7 +128,7 @@ namespace pokerkit {
 			Combination::standard,
 		};
 		const Evaluator standard_low{
-			lookup::standard,
+			lookup::standard2,
 			true,
 			Combination::standard,
 		};

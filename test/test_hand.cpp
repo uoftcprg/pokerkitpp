@@ -34,6 +34,9 @@ void test_evaluator_standard_low() {
 	auto hs = {
 		e(to_card_mask("TsJsQsKsAs")),
 		e(to_card_mask("AcAsAd2s4s")),
+		e(to_card_mask("2c2d7h8s9c")),
+		e(to_card_mask("Ac2d3h4s5c")),
+		e(to_card_mask("Kc5d4h3s2c")),
 		e(to_card_mask("8c7d6h4s2c")),
 		e(to_card_mask("7c6d4h3s2c")),
 		e(to_card_mask("7c5d4h3s2c")),

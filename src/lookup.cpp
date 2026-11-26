@@ -97,11 +97,13 @@ namespace pokerkit {
 
 	Lookup& Lookup::insert_straights(
 			Count count,
-			const SuitCounts& suit_counts
+			const SuitCounts& suit_counts,
+			bool wrap
 	) {
 		std::deque<Rank> rs{ranks.begin(), ranks.end()};
 
-		rs.push_front(ranks.back());
+		if (wrap)
+			rs.push_front(ranks.back());
 
 		for (auto rs2 : rs | std::views::slide(count)) {
 			RankCounts rcs;
@@ -126,6 +128,16 @@ namespace pokerkit {
 			.insert_multisets({{3, 1}, {2, 1}}, {3, 4})
 			.insert_multisets({{4, 1}, {1, 1}}, {4})
 			.insert_straights(5, {1});
+		const Lookup standard2 = Lookup{ranks::standard}
+			.insert_multisets({{1, 5}}, {2, 3, 4})
+			.insert_multisets({{2, 1}, {1, 3}}, {2, 3, 4})
+			.insert_multisets({{2, 2}, {1, 1}}, {2, 3, 4})
+			.insert_multisets({{3, 1}, {1, 2}}, {3, 4})
+			.insert_straights(5, {2, 3, 4}, false)
+			.insert_multisets({{1, 5}}, {1})
+			.insert_multisets({{3, 1}, {2, 1}}, {3, 4})
+			.insert_multisets({{4, 1}, {1, 1}}, {4})
+			.insert_straights(5, {1}, false);
 		const Lookup short_deck_holdem = Lookup{
 				ranks::short_deck_holdem,
 			}

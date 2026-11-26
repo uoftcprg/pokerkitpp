@@ -62,12 +62,14 @@ namespace pokerkit {
 		);
 		Lookup& insert_straights(
 			Count count,
-			const SuitCounts& suit_counts
+			const SuitCounts& suit_counts,
+			bool wrap = true
 		);
 	};
 
 	namespace lookup {
 		extern const Lookup standard;
+		extern const Lookup standard2;
 		extern const Lookup short_deck_holdem;
 		extern const Lookup eight_or_better;
 		extern const Lookup regular;

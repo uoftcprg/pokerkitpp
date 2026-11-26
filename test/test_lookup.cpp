@@ -30,6 +30,24 @@ void test_lookup_standard() {
 	assert(h == 0xE54CF3C53E9DC481ULL);
 }
 
+void test_lookup_standard2() {
+	auto& l = lookup::standard2;
+	auto ms = submasks(mask_bits(deck::standard), 5)
+		| std::ranges::to<std::vector>()
+		| std::views::filter(std::bind(&Lookup::test, &l, _1))
+		| std::ranges::to<std::vector>();
+
+	std::ranges::stable_sort(ms, {}, std::bind(&Lookup::query, &l, _1));
+
+	auto s = ms
+		| std::views::transform(to_string2)
+		| std::views::join_with('\n')
+		| std::ranges::to<std::string>();
+	auto h = FNV_1a(s);
+
+	assert(h == 0xDFBD27CA766CCEB1ULL);
+}
+
 void test_lookup_short_deck_holdem() {
 	auto& l = lookup::short_deck_holdem;
 	auto ms = submasks(mask_bits(deck::short_deck_holdem), 5)
@@ -166,6 +184,7 @@ void test_lookup_rhode_island_holdem() {
 
 int main() {
 	test_lookup_standard();
+	test_lookup_standard2();
 	test_lookup_short_deck_holdem();
 	test_lookup_eight_or_better();
 	test_lookup_regular();
