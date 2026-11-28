@@ -149,7 +149,8 @@ namespace pokerkit {
 
 	State Poker::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
 		return {
 			limit,
@@ -164,6 +165,7 @@ namespace pokerkit {
 			open_pair_big_bet,
 			full_blind_straddle,
 			pot_limit_overbet,
+			record,
 		};
 	}
 
@@ -1386,9 +1388,10 @@ namespace pokerkit {
 
 	State KuhnPoker::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
-		return Poker::operator()(starting_stacks, player_count);
+		return Poker::operator()(starting_stacks, player_count, record);
 	}
 
 	State KuhnPoker::create_state(
@@ -1437,9 +1440,10 @@ namespace pokerkit {
 
 	State LeducHoldem::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
-		return Poker::operator()(starting_stacks, player_count);
+		return Poker::operator()(starting_stacks, player_count, record);
 	}
 
 	State LeducHoldem::create_state(
@@ -1490,9 +1494,10 @@ namespace pokerkit {
 
 	State RhodeIslandHoldem::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
-		return Poker::operator()(starting_stacks, player_count);
+		return Poker::operator()(starting_stacks, player_count, record);
 	}
 
 	State RhodeIslandHoldem::create_state(
@@ -1543,9 +1548,10 @@ namespace pokerkit {
 
 	State RoyalRhodeIslandHoldem::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
-		return Poker::operator()(starting_stacks, player_count);
+		return Poker::operator()(starting_stacks, player_count, record);
 	}
 
 	State RoyalRhodeIslandHoldem::create_state(
@@ -1596,9 +1602,10 @@ namespace pokerkit {
 
 	State Numeral211Holdem::operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record
 	) const {
-		return Poker::operator()(starting_stacks, player_count);
+		return Poker::operator()(starting_stacks, player_count, record);
 	}
 
 	State Numeral211Holdem::create_state(

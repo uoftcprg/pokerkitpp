@@ -172,7 +172,7 @@ namespace pokerkit {
 	void State::teardown() {
 		const auto& r = *rules_;
 		auto n = player_count();
-		std::array<Chip, max_player_count> cs;
+		std::array<Chip, max_player_count> cs {};
 		Chip dead{};
 
 		status_ = false;
@@ -446,6 +446,22 @@ namespace pokerkit {
 		max_bet_ = 0;
 	}
 
+	void State::log(
+			Action action,
+			std::size_t player_index,
+			Mask card_mask,
+			Chip amount
+	) {
+		if (rules_->record)
+			operations_.push_back({
+				action,
+				street_index_,
+				player_index,
+				card_mask,
+				amount,
+			});
+	}
+
 	void State::begin_betting() {
 		const auto& r = *rules_;
 		Chip first{};
@@ -607,13 +623,9 @@ namespace pokerkit {
 	}
 
 	bool State::open_pair() const {
-		for (auto b : bits(statuses_)) {
-			auto m = players_[std::countr_zero(b)].up_card_mask;
-
-			for (; m; m >>= suit_count)
-				if (std::popcount(m & suit_mask) > 1)
-					return true;
-		}
+		for (auto b : bits(statuses_))
+			if (paired(players_[std::countr_zero(b)].up_card_mask))
+				return true;
 
 		return false;
 	}
@@ -700,6 +712,7 @@ namespace pokerkit {
 		muck_card_mask_ &= ~card_mask;
 		discard_card_mask_ &= ~card_mask;
 		deal_orders_[std::countr_zero(card_mask)] = deal_order_++;
+		log(Action::private_deal, player_index, card_mask, 0);
 	}
 
 	void State::deal_public_card(Mask card_mask) {
@@ -709,6 +722,7 @@ namespace pokerkit {
 		muck_card_mask_ &= ~card_mask;
 		discard_card_mask_ &= ~card_mask;
 		deal_orders_[std::countr_zero(card_mask)] = deal_order_++;
+		log(Action::public_deal, 0, card_mask, 0);
 	}
 
 	const char* State::check_transition() const {
@@ -917,7 +931,8 @@ namespace pokerkit {
 			bool automate,
 			bool open_pair_big_bet,
 			bool full_blind_straddle,
-			bool pot_limit_overbet
+			bool pot_limit_overbet,
+			bool record
 	) {
 		auto n = starting_stacks.size();
 
@@ -998,6 +1013,7 @@ namespace pokerkit {
 			open_pair_big_bet,
 			full_blind_straddle,
 			pot_limit_overbet,
+			record,
 			std::move(pas),
 			cc,
 		});
@@ -1053,6 +1069,10 @@ namespace pokerkit {
 
 	bool State::pot_limit_overbet() const {
 		return rules_->pot_limit_overbet;
+	}
+
+	bool State::record() const {
+		return rules_->record;
 	}
 
 	std::size_t State::player_count() const {
@@ -1175,6 +1195,10 @@ namespace pokerkit {
 			ps[i] = payoff(i);
 
 		return ps;
+	}
+
+	const std::vector<Operation>& State::operations() const {
+		return operations_;
 	}
 
 	std::optional<std::size_t> State::dealee() const {
@@ -1329,6 +1353,7 @@ namespace pokerkit {
 
 		p.private_deal_count += card_masks.size();
 		private_deal_count_ += card_masks.size();
+		log(Action::draw, i, mask_bits(card_masks), 0);
 		update();
 	}
 
@@ -1350,6 +1375,7 @@ namespace pokerkit {
 		statuses_ &= ~bit(i);
 		muck_card_mask_ |= p.private_card_mask;
 		p.private_card_mask = p.up_card_mask = 0;
+		log(Action::fold, i, 0, 0);
 		update();
 	}
 
@@ -1365,12 +1391,14 @@ namespace pokerkit {
 	void State::apply_call() {
 		verify_call();
 
-		auto& p = players_[pop_actor()];
+		auto i = pop_actor();
+		auto& p = players_[i];
 		auto a = std::min(p.stack, call_to() - p.bet);
 
 		p.stack -= a;
 		p.bet += a;
 		max_bet_ = std::max(max_bet_, p.bet);
+		log(Action::call, i, 0, a);
 		update();
 	}
 
@@ -1386,13 +1414,15 @@ namespace pokerkit {
 	void State::apply_bring_in() {
 		verify_bring_in();
 
-		auto& p = players_[pop_actor()];
+		auto i = pop_actor();
+		auto& p = players_[i];
 		auto a = std::min(p.stack, rules_->bring_in);
 
 		p.stack -= a;
 		p.bet += a;
 		max_bet_ = std::max(max_bet_, p.bet);
 		bring_in_status_ = false;
+		log(Action::bring_in, i, 0, a);
 		update();
 	}
 
@@ -1441,6 +1471,7 @@ namespace pokerkit {
 		if (short_all_in_sum_ >= max_bet_raise_)
 			short_all_in_sum_ = 0;
 
+		log(Action::raise_to, i, 0, a);
 		update();
 	}
 }

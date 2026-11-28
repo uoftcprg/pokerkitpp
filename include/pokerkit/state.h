@@ -44,6 +44,24 @@ namespace pokerkit {
 		using std::runtime_error::runtime_error;
 	};
 
+	enum class Action {
+		private_deal,
+		public_deal,
+		draw,
+		fold,
+		call,
+		bring_in,
+		raise_to,
+	};
+
+	struct Operation {
+		Action action;
+		std::size_t street_index;
+		std::size_t player_index;
+		Mask card_mask;
+		Chip amount;
+	};
+
 	class State {
 		using Players = std::uint64_t;
 
@@ -60,6 +78,7 @@ namespace pokerkit {
 			bool open_pair_big_bet;
 			bool full_blind_straddle;
 			bool pot_limit_overbet;
+			bool record;
 			std::vector<Chip> posted_antes;
 			Chip chip_count;
 		};
@@ -97,11 +116,18 @@ namespace pokerkit {
 		bool status_{true};
 		std::array<std::uint16_t, 64> deal_orders_{};
 		std::uint16_t deal_order_{};
+		std::vector<Operation> operations_;
 
 		void setup(std::size_t street_index);
 		void update();
 		void teardown();
 		void collect();
+		void log(
+			Action action,
+			std::size_t player_index,
+			Mask card_mask,
+			Chip amount
+		);
 
 		void begin_betting();
 		std::size_t opener() const;
@@ -157,7 +183,8 @@ namespace pokerkit {
 			bool automate,
 			bool open_pair_big_bet = false,
 			bool full_blind_straddle = false,
-			bool pot_limit_overbet = false
+			bool pot_limit_overbet = false,
+			bool record = false
 		);
 
 		Limit limit() const;
@@ -172,6 +199,7 @@ namespace pokerkit {
 		bool open_pair_big_bet() const;
 		bool full_blind_straddle() const;
 		bool pot_limit_overbet() const;
+		bool record() const;
 		std::size_t player_count() const;
 
 		bool status() const;
@@ -194,6 +222,7 @@ namespace pokerkit {
 		std::vector<Chip> stacks() const;
 		std::vector<Chip> bets() const;
 		std::vector<Payoff> payoffs() const;
+		const std::vector<Operation>& operations() const;
 
 		std::optional<std::size_t> dealee() const;
 		std::size_t public_deal_count() const;

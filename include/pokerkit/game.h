@@ -39,13 +39,15 @@ namespace pokerkit {
 
 		State operator()(
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool record = false
 		) const;
 		template<std::uniform_random_bit_generator Generator>
 		State operator()(
 			const Values& starting_stacks,
 			std::size_t player_count,
-			Generator& generator
+			Generator& generator,
+			bool record = false
 		) const;
 
 		bool button_status() const;
@@ -637,7 +639,8 @@ namespace pokerkit {
 		using Poker::operator();
 		State operator()(
 			const Values& starting_stacks = 2,
-			std::size_t player_count = 2
+			std::size_t player_count = 2,
+			bool record = false
 		) const;
 
 		static State create_state(
@@ -666,7 +669,8 @@ namespace pokerkit {
 		using Poker::operator();
 		State operator()(
 			const Values& starting_stacks = 13,
-			std::size_t player_count = 2
+			std::size_t player_count = 2,
+			bool record = false
 		) const;
 
 		static State create_state(
@@ -696,7 +700,8 @@ namespace pokerkit {
 		using Poker::operator();
 		State operator()(
 			const Values& starting_stacks = 155,
-			std::size_t player_count = 2
+			std::size_t player_count = 2,
+			bool record = false
 		) const;
 
 		static State create_state(
@@ -726,7 +731,8 @@ namespace pokerkit {
 		using Poker::operator();
 		State operator()(
 			const Values& starting_stacks = 155,
-			std::size_t player_count = 2
+			std::size_t player_count = 2,
+			bool record = false
 		) const;
 
 		static State create_state(
@@ -756,7 +762,8 @@ namespace pokerkit {
 		using Poker::operator();
 		State operator()(
 			const Values& starting_stacks = 205,
-			std::size_t player_count = 2
+			std::size_t player_count = 2,
+			bool record = false
 		) const;
 
 		static State create_state(
@@ -776,7 +783,8 @@ namespace pokerkit {
 	State Poker::operator()(
 			const Values& starting_stacks,
 			std::size_t player_count,
-			Generator& generator
+			Generator& generator,
+			bool record
 	) const {
 		auto d = deck;
 
@@ -795,6 +803,7 @@ namespace pokerkit {
 			open_pair_big_bet,
 			full_blind_straddle,
 			pot_limit_overbet,
+			record,
 		};
 	}
 }
