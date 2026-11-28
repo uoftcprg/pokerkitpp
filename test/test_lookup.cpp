@@ -164,6 +164,24 @@ void test_lookup_kuhn_poker() {
 	assert(h == 0xE5365294751868C4ULL);
 }
 
+void test_lookup_leduc_holdem() {
+	auto& l = lookup::leduc_holdem;
+	auto ms = submasks(mask_bits(deck::leduc_holdem), 2)
+		| std::ranges::to<std::vector>()
+		| std::views::filter(std::bind(&Lookup::test, &l, _1))
+		| std::ranges::to<std::vector>();
+
+	std::ranges::stable_sort(ms, {}, std::bind(&Lookup::query, &l, _1));
+
+	auto s = ms
+		| std::views::transform(to_string2)
+		| std::views::join_with('\n')
+		| std::ranges::to<std::string>();
+	auto h = FNV_1a(s);
+
+	assert(h == 0x80310F27A06E338CULL);
+}
+
 void test_lookup_rhode_island_holdem() {
 	auto& l = lookup::rhode_island_holdem;
 	auto ms = submasks(mask_bits(deck::standard), 3)
@@ -182,6 +200,24 @@ void test_lookup_rhode_island_holdem() {
 	assert(h == 0x6AE519AFE74F48A3ULL);
 }
 
+void test_lookup_numeral211_holdem() {
+	auto& l = lookup::numeral211_holdem;
+	auto ms = submasks(mask_bits(deck::numeral211_holdem), 3)
+		| std::ranges::to<std::vector>()
+		| std::views::filter(std::bind(&Lookup::test, &l, _1))
+		| std::ranges::to<std::vector>();
+
+	std::ranges::stable_sort(ms, {}, std::bind(&Lookup::query, &l, _1));
+
+	auto s = ms
+		| std::views::transform(to_string2)
+		| std::views::join_with('\n')
+		| std::ranges::to<std::string>();
+	auto h = FNV_1a(s);
+
+	assert(h == 0xD05D51273F0092D5ULL);
+}
+
 int main() {
 	test_lookup_standard();
 	test_lookup_standard2();
@@ -191,7 +227,9 @@ int main() {
 	test_lookup_badugi();
 	test_lookup_standard_badugi();
 	test_lookup_kuhn_poker();
+	test_lookup_leduc_holdem();
 	test_lookup_rhode_island_holdem();
+	test_lookup_numeral211_holdem();
 
 	return 0;
 }

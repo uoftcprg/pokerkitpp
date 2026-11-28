@@ -38,6 +38,22 @@ namespace pokerkit {
 			| std::views::transform(to_card2)
 			| std::views::transform(mask2)
 			| std::ranges::to<std::vector>();
+		const std::vector<Mask> leduc_holdem =
+			std::views::cartesian_product(
+				ranks::kuhn_poker,
+				std::array{Suit::heart, Suit::spade}
+			)
+			| std::views::transform(to_card2)
+			| std::views::transform(mask2)
+			| std::ranges::to<std::vector>();
+		const std::vector<Mask> numeral211_holdem =
+			std::views::cartesian_product(
+				ranks::numeral211_holdem,
+				suits
+			)
+			| std::views::transform(to_card2)
+			| std::views::transform(mask2)
+			| std::ranges::to<std::vector>();
 		const std::vector<Mask> royal_poker =
 			std::views::cartesian_product(ranks::royal_poker, suits)
 			| std::views::transform(to_card2)

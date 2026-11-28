@@ -266,6 +266,12 @@ void test_ranks() {
 
 	assert(s == "JQK");
 
+	s = ranks::numeral211_holdem
+		| std::views::transform(static_cast<char (*)(Rank)>(to_char))
+		| std::ranges::to<std::string>();
+
+	assert(s == "23456789TA");
+
 	s = ranks::royal_poker
 		| std::views::transform(static_cast<char (*)(Rank)>(to_char))
 		| std::ranges::to<std::string>();
@@ -330,6 +336,14 @@ void test_deck() {
 	s = to_string(mask_bits(deck::kuhn_poker));
 
 	assert(FNV_1a(s) == 0xBCFE809C798794BCULL);
+
+	s = to_string(mask_bits(deck::leduc_holdem));
+
+	assert(FNV_1a(s) == 0xED3E181116A4AA94ULL);
+
+	s = to_string(mask_bits(deck::numeral211_holdem));
+
+	assert(FNV_1a(s) == 0x343E083DFBBF7495ULL);
 
 	s = to_string(mask_bits(deck::royal_poker));
 

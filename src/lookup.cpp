@@ -173,7 +173,19 @@ namespace pokerkit {
 			.insert_multisets({{1, 1}}, {1});
 		const Lookup kuhn_poker = Lookup{ranks::kuhn_poker}
 			.insert_multisets({{1, 1}}, {1});
+		const Lookup leduc_holdem = Lookup{ranks::kuhn_poker}
+			.insert_multisets({{1, 2}}, {1, 2})
+			.insert_multisets({{2, 1}}, {2});
 		const Lookup rhode_island_holdem = Lookup{ranks::standard}
+			.insert_multisets({{1, 3}}, {2, 3})
+			.insert_multisets({{2, 1}, {1, 1}}, {2, 3})
+			.insert_multisets({{1, 3}}, {1})
+			.insert_straights(3, {2, 3})
+			.insert_multisets({{3, 1}}, {3})
+			.insert_straights(3, {1});
+		const Lookup numeral211_holdem = Lookup{
+				ranks::numeral211_holdem,
+			}
 			.insert_multisets({{1, 3}}, {2, 3})
 			.insert_multisets({{2, 1}, {1, 1}}, {2, 3})
 			.insert_multisets({{1, 3}}, {1})

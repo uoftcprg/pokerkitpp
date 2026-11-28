@@ -255,6 +255,30 @@ void test_evaluator_kuhn_poker() {
 	assert(std::ranges::is_sorted(hs));
 }
 
+void test_evaluator_leduc_holdem() {
+	auto e = evaluator::leduc_holdem;
+	auto a = e(to_card_mask("Ks"), to_card_mask("Qh"));
+	auto b = e(to_card_mask("KsQh"));
+
+	assert(a == b);
+
+	a = e(to_card_mask("JhKh"));
+	b = e(to_card_mask("JsKh"));
+
+	assert(a == b);
+
+	auto hs = {
+		e(to_card_mask("JsQh")),
+		e(to_card_mask("JhKh")),
+		e(to_card_mask("QsKs")),
+		e(to_card_mask("JhJs")),
+		e(to_card_mask("QhQs")),
+		e(to_card_mask("KhKs")),
+	};
+
+	assert(std::ranges::is_sorted(hs));
+}
+
 void test_evaluator_rhode_island_holdem() {
 	auto e = evaluator::rhode_island_holdem;
 	auto a = e(to_card_mask("Ks"), to_card_mask("QdAh"));
@@ -272,6 +296,26 @@ void test_evaluator_rhode_island_holdem() {
 	assert(std::ranges::is_sorted(hs));
 }
 
+void test_evaluator_numeral211_holdem() {
+	auto e = evaluator::numeral211_holdem;
+	auto a = e(to_card_mask("As"), to_card_mask("Td9h"));
+	auto b = e(to_card_mask("AsTd9h"));
+
+	assert(a == b);
+
+	auto hs = {
+		e(to_card_mask("8s9cAh")),
+		e(to_card_mask("2s2c3h")),
+		e(to_card_mask("2s5s9s")),
+		e(to_card_mask("As2c3h")),
+		e(to_card_mask("9sTcAh")),
+		e(to_card_mask("4s4c4h")),
+		e(to_card_mask("8s9sTs")),
+	};
+
+	assert(std::ranges::is_sorted(hs));
+}
+
 int main() {
 	test_evaluator_standard_high();
 	test_evaluator_standard_low();
@@ -284,7 +328,9 @@ int main() {
 	test_evaluator_badugi();
 	test_evaluator_standard_badugi();
 	test_evaluator_kuhn_poker();
+	test_evaluator_leduc_holdem();
 	test_evaluator_rhode_island_holdem();
+	test_evaluator_numeral211_holdem();
 
 	return 0;
 }

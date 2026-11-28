@@ -177,8 +177,18 @@ namespace pokerkit {
 			false,
 			Combination::singleton,
 		};
+		const Evaluator leduc_holdem{
+			lookup::leduc_holdem,
+			false,
+			Combination::singleton,
+		};
 		const Evaluator rhode_island_holdem{
 			lookup::rhode_island_holdem,
+			false,
+			Combination::singleton,
+		};
+		const Evaluator numeral211_holdem{
+			lookup::numeral211_holdem,
 			false,
 			Combination::singleton,
 		};

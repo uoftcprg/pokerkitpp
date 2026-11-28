@@ -319,6 +319,18 @@ namespace pokerkit {
 			Rank::queen,
 			Rank::king,
 		};
+		constexpr std::array<Rank, 10> numeral211_holdem{
+			Rank::deuce,
+			Rank::trey,
+			Rank::four,
+			Rank::five,
+			Rank::six,
+			Rank::seven,
+			Rank::eight,
+			Rank::nine,
+			Rank::ten,
+			Rank::ace,
+		};
 		constexpr std::array<Rank, 5> royal_poker{
 			Rank::ten,
 			Rank::jack,
@@ -453,6 +465,8 @@ namespace pokerkit {
 		extern const std::vector<Mask> short_deck_holdem;
 		extern const std::vector<Mask> regular;
 		extern const std::vector<Mask> kuhn_poker;
+		extern const std::vector<Mask> leduc_holdem;
+		extern const std::vector<Mask> numeral211_holdem;
 		extern const std::vector<Mask> royal_poker;
 	}
 }

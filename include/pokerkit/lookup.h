@@ -76,7 +76,9 @@ namespace pokerkit {
 		extern const Lookup badugi;
 		extern const Lookup standard_badugi;
 		extern const Lookup kuhn_poker;
+		extern const Lookup leduc_holdem;
 		extern const Lookup rhode_island_holdem;
+		extern const Lookup numeral211_holdem;
 	}
 }
 

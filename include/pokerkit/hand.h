@@ -35,7 +35,9 @@ namespace pokerkit {
 		extern const Evaluator badugi;
 		extern const Evaluator standard_badugi;
 		extern const Evaluator kuhn_poker;
+		extern const Evaluator leduc_holdem;
 		extern const Evaluator rhode_island_holdem;
+		extern const Evaluator numeral211_holdem;
 	}
 }
 
