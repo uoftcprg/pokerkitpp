@@ -4,24 +4,15 @@
 
 namespace pokerkit {
 	namespace {
-		std::optional<std::size_t> max_bet_raise_count(Limit limit) {
-			std::optional<std::size_t> c;
-
-			if (limit == Limit::fixed)
-				c = 4;
-
-			return c;
-		}
-
 		std::vector<Street> holdem(
 				std::size_t private_deal_count,
 				Chip small_bet,
 				Chip big_bet,
-				Limit limit
+				std::optional<std::size_t> max_bet_raise_count
 		) {
 			std::vector<Face> fs(private_deal_count, Face::down);
 			auto o = Open::position;
-			auto c = max_bet_raise_count(limit);
+			auto c = max_bet_raise_count;
 
 			return {
 				{fs, 0, false, o, small_bet, c},
@@ -31,8 +22,25 @@ namespace pokerkit {
 			};
 		}
 
+		std::vector<Street> bomb_pot(
+				std::size_t private_deal_count,
+				Chip min_bet,
+				std::optional<std::size_t> max_bet_raise_count
+		) {
+			std::vector<Face> fs(private_deal_count, Face::down);
+			auto o = Open::position;
+			auto c = max_bet_raise_count;
+
+			return {
+				{fs, 3, false, o, min_bet, c},
+				{{}, 1, false, o, min_bet, c},
+				{{}, 1, false, o, min_bet, c},
+			};
+		}
+
 		std::vector<Street> seven_card_stud(
 				bool low,
+				bool high_card,
 				Chip small_bet,
 				Chip big_bet
 		) {
@@ -40,7 +48,10 @@ namespace pokerkit {
 			auto u = Face::up;
 			auto f = low ? Open::high_card : Open::low_card;
 			auto o = low ? Open::low_hand : Open::high_hand;
-			auto c = max_bet_raise_count(Limit::fixed);
+			std::optional<std::size_t> c{5};
+
+			if (high_card)
+				o = Open::high_hand_then_high_card;
 
 			return {
 				{{d, d, u}, 0, false, f, small_bet, c},
@@ -54,11 +65,11 @@ namespace pokerkit {
 		std::vector<Street> single_draw(
 				std::size_t private_deal_count,
 				Chip min_bet,
-				Limit limit
+				std::optional<std::size_t> max_bet_raise_count
 		) {
 			std::vector<Face> fs(private_deal_count, Face::down);
 			auto o = Open::position;
-			auto c = max_bet_raise_count(limit);
+			auto c = max_bet_raise_count;
 
 			return {
 				{fs, 0, false, o, min_bet, c},
@@ -70,11 +81,11 @@ namespace pokerkit {
 				std::size_t private_deal_count,
 				Chip small_bet,
 				Chip big_bet,
-				Limit limit
+				std::optional<std::size_t> max_bet_raise_count
 		) {
 			std::vector<Face> fs(private_deal_count, Face::down);
 			auto o = Open::position;
-			auto c = max_bet_raise_count(limit);
+			auto c = max_bet_raise_count;
 
 			return {
 				{fs, 0, false, o, small_bet, c},
@@ -150,6 +161,9 @@ namespace pokerkit {
 			bring_in,
 			starting_stacks(player_count),
 			automate,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		};
 	}
 
@@ -219,17 +233,23 @@ namespace pokerkit {
 			const Values& antes,
 			const Values& blind_straddles,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				holdem(2, small_bet, big_bet, Limit::fixed),
+				holdem(2, small_bet, big_bet, 5),
 				deck::standard,
 				{evaluator::standard_high},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -240,7 +260,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitTexasHoldem{
 			automate,
@@ -248,6 +271,58 @@ namespace pokerkit {
 			blind_straddles,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	HeadsUpFixedLimitTexasHoldem::HeadsUpFixedLimitTexasHoldem(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::fixed,
+				holdem(2, small_bet, big_bet, {}),
+				deck::standard,
+				{evaluator::standard_high},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State HeadsUpFixedLimitTexasHoldem::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return HeadsUpFixedLimitTexasHoldem{
+			automate,
+			antes,
+			blind_straddles,
+			small_bet,
+			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -255,17 +330,23 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			const Values& blind_straddles,
-			Chip min_bet
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::no,
-				holdem(2, min_bet, min_bet, Limit::no),
+				holdem(2, min_bet, min_bet, {}),
 				deck::standard,
 				{evaluator::standard_high},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -275,13 +356,19 @@ namespace pokerkit {
 			const Values& blind_straddles,
 			Chip min_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return NoLimitTexasHoldem{
 			automate,
 			antes,
 			blind_straddles,
 			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -289,17 +376,23 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			const Values& blind_straddles,
-			Chip min_bet
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::no,
-				holdem(2, min_bet, min_bet, Limit::no),
+				holdem(2, min_bet, min_bet, {}),
 				deck::royal_poker,
 				{evaluator::standard_high},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -309,13 +402,19 @@ namespace pokerkit {
 			const Values& blind_straddles,
 			Chip min_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return NoLimitRoyalHoldem{
 			automate,
 			antes,
 			blind_straddles,
 			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -323,17 +422,23 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			const Values& blind_straddles,
-			Chip min_bet
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::no,
-				holdem(2, min_bet, min_bet, Limit::no),
+				holdem(2, min_bet, min_bet, {}),
 				deck::short_deck_holdem,
 				{evaluator::short_deck_holdem},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -343,13 +448,19 @@ namespace pokerkit {
 			const Values& blind_straddles,
 			Chip min_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return NoLimitShortDeckHoldem{
 			automate,
 			antes,
 			blind_straddles,
 			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -357,17 +468,23 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			const Values& blind_straddles,
-			Chip min_bet
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::pot,
-				holdem(4, min_bet, min_bet, Limit::pot),
+				holdem(4, min_bet, min_bet, {}),
 				deck::standard,
 				{evaluator::omaha},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -377,13 +494,19 @@ namespace pokerkit {
 			const Values& blind_straddles,
 			Chip min_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return PotLimitOmahaHoldem{
 			automate,
 			antes,
 			blind_straddles,
 			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -393,12 +516,15 @@ namespace pokerkit {
 			const Values& antes,
 			const Values& blind_straddles,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				holdem(4, small_bet, big_bet, Limit::fixed),
+				holdem(4, small_bet, big_bet, 5),
 				deck::standard,
 				{
 					evaluator::omaha,
@@ -407,6 +533,9 @@ namespace pokerkit {
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -417,7 +546,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitOmahaHoldemHighLowSplitEightOrBetter{
 			automate,
@@ -425,6 +557,289 @@ namespace pokerkit {
 			blind_straddles,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	PotLimitOmahaHoldemHighLowSplitEightOrBetter::
+	PotLimitOmahaHoldemHighLowSplitEightOrBetter(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::pot,
+				holdem(4, min_bet, min_bet, {}),
+				deck::standard,
+				{
+					evaluator::omaha,
+					evaluator::omaha_eight_or_better_low,
+				},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State PotLimitOmahaHoldemHighLowSplitEightOrBetter::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return PotLimitOmahaHoldemHighLowSplitEightOrBetter{
+			automate,
+			antes,
+			blind_straddles,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	PotLimitBigOHoldemHighLowSplitEightOrBetter::
+	PotLimitBigOHoldemHighLowSplitEightOrBetter(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::pot,
+				holdem(5, min_bet, min_bet, {}),
+				deck::standard,
+				{
+					evaluator::omaha,
+					evaluator::omaha_eight_or_better_low,
+				},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State PotLimitBigOHoldemHighLowSplitEightOrBetter::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return PotLimitBigOHoldemHighLowSplitEightOrBetter{
+			automate,
+			antes,
+			blind_straddles,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	NoLimitTexasHoldemBombPot::NoLimitTexasHoldemBombPot(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::no,
+				bomb_pot(2, min_bet, {}),
+				deck::standard,
+				{evaluator::standard_high},
+				antes,
+				0,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State NoLimitTexasHoldemBombPot::create_state(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return NoLimitTexasHoldemBombPot{
+			automate,
+			antes,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	PotLimitOmahaHoldemBombPot::PotLimitOmahaHoldemBombPot(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::pot,
+				bomb_pot(4, min_bet, {}),
+				deck::standard,
+				{evaluator::omaha},
+				antes,
+				0,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State PotLimitOmahaHoldemBombPot::create_state(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return PotLimitOmahaHoldemBombPot{
+			automate,
+			antes,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot::
+	PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::pot,
+				bomb_pot(4, min_bet, {}),
+				deck::standard,
+				{
+					evaluator::omaha,
+					evaluator::omaha_eight_or_better_low,
+				},
+				antes,
+				0,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot::create_state(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot{
+			automate,
+			antes,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot::
+	PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::pot,
+				bomb_pot(5, min_bet, {}),
+				deck::standard,
+				{
+					evaluator::omaha,
+					evaluator::omaha_eight_or_better_low,
+				},
+				antes,
+				0,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot::create_state(
+			bool automate,
+			const Values& antes,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot{
+			automate,
+			antes,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -433,17 +848,28 @@ namespace pokerkit {
 			const Values& antes,
 			Chip bring_in,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				seven_card_stud(false, small_bet, big_bet),
+				seven_card_stud(
+					false,
+					true,
+					small_bet,
+					big_bet
+				),
 				deck::standard,
 				{evaluator::standard_high},
 				antes,
 				0,
 				bring_in,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -454,7 +880,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitSevenCardStud{
 			automate,
@@ -462,6 +891,9 @@ namespace pokerkit {
 			bring_in,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -471,12 +903,20 @@ namespace pokerkit {
 			const Values& antes,
 			Chip bring_in,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				seven_card_stud(false, small_bet, big_bet),
+				seven_card_stud(
+					false,
+					false,
+					small_bet,
+					big_bet
+				),
 				deck::standard,
 				{
 					evaluator::standard_high,
@@ -485,6 +925,9 @@ namespace pokerkit {
 				antes,
 				0,
 				bring_in,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -495,7 +938,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitSevenCardStudHighLowSplitEightOrBetter{
 			automate,
@@ -503,6 +949,67 @@ namespace pokerkit {
 			bring_in,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	FixedLimitSevenCardStudHighLowSplitRegular::
+	FixedLimitSevenCardStudHighLowSplitRegular(
+			bool automate,
+			const Values& antes,
+			Chip bring_in,
+			Chip small_bet,
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::fixed,
+				seven_card_stud(
+					true,
+					false,
+					small_bet,
+					big_bet
+				),
+				deck::standard,
+				{
+					evaluator::standard_high,
+					evaluator::regular_low,
+				},
+				antes,
+				0,
+				bring_in,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State FixedLimitSevenCardStudHighLowSplitRegular::create_state(
+			bool automate,
+			const Values& antes,
+			Chip bring_in,
+			Chip small_bet,
+			Chip big_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return FixedLimitSevenCardStudHighLowSplitRegular{
+			automate,
+			antes,
+			bring_in,
+			small_bet,
+			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -511,17 +1018,28 @@ namespace pokerkit {
 			const Values& antes,
 			Chip bring_in,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				seven_card_stud(true, small_bet, big_bet),
+				seven_card_stud(
+					true,
+					false,
+					small_bet,
+					big_bet
+				),
 				deck::regular,
 				{evaluator::regular_low},
 				antes,
 				0,
 				bring_in,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -532,7 +1050,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitRazz{
 			automate,
@@ -540,6 +1061,9 @@ namespace pokerkit {
 			bring_in,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -548,17 +1072,23 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			const Values& blind_straddles,
-			Chip min_bet
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::no,
-				single_draw(5, min_bet, Limit::no),
+				single_draw(5, min_bet, {}),
 				deck::standard,
 				{evaluator::standard_low},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -568,13 +1098,65 @@ namespace pokerkit {
 			const Values& blind_straddles,
 			Chip min_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return NoLimitDeuceToSevenLowballSingleDraw{
 			automate,
 			antes,
 			blind_straddles,
 			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	NoLimitFiveCardSingleDraw::NoLimitFiveCardSingleDraw(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::no,
+				single_draw(5, min_bet, {}),
+				deck::standard,
+				{evaluator::standard_high},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State NoLimitFiveCardSingleDraw::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip min_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return NoLimitFiveCardSingleDraw{
+			automate,
+			antes,
+			blind_straddles,
+			min_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -584,22 +1166,23 @@ namespace pokerkit {
 			const Values& antes,
 			const Values& blind_straddles,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				triple_draw(
-					5,
-					small_bet,
-					big_bet,
-					Limit::fixed
-				),
+				triple_draw(5, small_bet, big_bet, 5),
 				deck::standard,
 				{evaluator::standard_low},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -610,7 +1193,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitDeuceToSevenLowballTripleDraw{
 			automate,
@@ -618,6 +1204,59 @@ namespace pokerkit {
 			blind_straddles,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	FixedLimitAceToFiveLowballTripleDraw::
+	FixedLimitAceToFiveLowballTripleDraw(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::fixed,
+				triple_draw(5, small_bet, big_bet, 5),
+				deck::regular,
+				{evaluator::regular_low},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State FixedLimitAceToFiveLowballTripleDraw::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return FixedLimitAceToFiveLowballTripleDraw{
+			automate,
+			antes,
+			blind_straddles,
+			small_bet,
+			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -626,22 +1265,23 @@ namespace pokerkit {
 			const Values& antes,
 			const Values& blind_straddles,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
 				Limit::fixed,
-				triple_draw(
-					4,
-					small_bet,
-					big_bet,
-					Limit::fixed
-				),
+				triple_draw(4, small_bet, big_bet, 5),
 				deck::regular,
 				{evaluator::badugi},
 				antes,
 				blind_straddles,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -652,7 +1292,10 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return FixedLimitBadugi{
 			automate,
@@ -660,10 +1303,72 @@ namespace pokerkit {
 			blind_straddles,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
-	KuhnPoker::KuhnPoker(bool automate, const Values& antes, Chip bet) :
+	FixedLimitBadacey::FixedLimitBadacey(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
+			Poker{
+				automate,
+				Limit::fixed,
+				triple_draw(5, small_bet, big_bet, 5),
+				deck::regular,
+				{
+					evaluator::badugi,
+					evaluator::regular_low,
+				},
+				antes,
+				blind_straddles,
+				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
+			} {
+	}
+
+	State FixedLimitBadacey::create_state(
+			bool automate,
+			const Values& antes,
+			const Values& blind_straddles,
+			Chip small_bet,
+			Chip big_bet,
+			const Values& starting_stacks,
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) {
+		return FixedLimitBadacey{
+			automate,
+			antes,
+			blind_straddles,
+			small_bet,
+			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
+	}
+
+	KuhnPoker::KuhnPoker(
+			bool automate,
+			const Values& antes,
+			Chip bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
+	) :
 			Poker{
 				automate,
 				Limit::fixed,
@@ -673,6 +1378,9 @@ namespace pokerkit {
 				antes,
 				0,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -688,19 +1396,29 @@ namespace pokerkit {
 			const Values& antes,
 			Chip bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
-		return KuhnPoker{automate, antes, bet}(
-			starting_stacks,
-			player_count
-		);
+		return KuhnPoker{
+			automate,
+			antes,
+			bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
+		}(starting_stacks, player_count);
 	}
 
 	LeducHoldem::LeducHoldem(
 			bool automate,
 			const Values& antes,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
@@ -711,6 +1429,9 @@ namespace pokerkit {
 				antes,
 				0,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -727,13 +1448,19 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return LeducHoldem{
 			automate,
 			antes,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -741,7 +1468,10 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
@@ -752,6 +1482,9 @@ namespace pokerkit {
 				antes,
 				0,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -768,13 +1501,19 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return RhodeIslandHoldem{
 			automate,
 			antes,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -782,7 +1521,10 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
@@ -793,6 +1535,9 @@ namespace pokerkit {
 				antes,
 				0,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -809,13 +1554,19 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return RoyalRhodeIslandHoldem{
 			automate,
 			antes,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 
@@ -823,7 +1574,10 @@ namespace pokerkit {
 			bool automate,
 			const Values& antes,
 			Chip small_bet,
-			Chip big_bet
+			Chip big_bet,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) :
 			Poker{
 				automate,
@@ -834,6 +1588,9 @@ namespace pokerkit {
 				antes,
 				0,
 				0,
+				open_pair_big_bet,
+				full_blind_straddle,
+				pot_limit_overbet,
 			} {
 	}
 
@@ -850,13 +1607,19 @@ namespace pokerkit {
 			Chip small_bet,
 			Chip big_bet,
 			const Values& starting_stacks,
-			std::size_t player_count
+			std::size_t player_count,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		return Numeral211Holdem{
 			automate,
 			antes,
 			small_bet,
 			big_bet,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 		}(starting_stacks, player_count);
 	}
 }

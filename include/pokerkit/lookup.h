@@ -36,7 +36,6 @@ namespace pokerkit {
 	using Value = int;
 
 	class Lookup : public std::unordered_map<Key, Value> {
-		const std::vector<Rank> ranks;
 		Value value;
 	public:
 		using Count = std::size_t;
@@ -44,10 +43,12 @@ namespace pokerkit {
 		using RankCounts = std::unordered_map<Rank, Count>;
 		using SuitCounts = std::vector<Count>;
 
+		const std::vector<Rank> ranks;
+
 		template<typename Ranks> Lookup(const Ranks& ranks) :
 				std::unordered_map<Key, Value>{},
-				ranks{ranks | std::ranges::to<std::vector>()},
-				value{} {
+				value{},
+				ranks{ranks | std::ranges::to<std::vector>()} {
 		}
 
 		bool test(Mask card_mask) const;

@@ -21,6 +21,72 @@ namespace pokerkit {
 			return std::countr_zero(p ? p : players);
 		}
 
+		constexpr Mask ace_high(Mask card_mask) {
+			return card_mask >> suit_count
+				| (card_mask & suit_mask) << 48;
+		}
+
+		Mask combination(
+				const Evaluator& evaluator,
+				const std::vector<Mask>& private_card_masks,
+				const std::vector<Mask>& public_card_masks,
+				Value value
+		) {
+			const auto& l = evaluator.lookup;
+			const auto& ps = private_card_masks;
+			const auto& qs = public_card_masks;
+			auto cms = ps;
+			auto test = [&](Mask cm) {
+				if (!l.test(cm))
+					return false;
+
+				auto v = l.query(cm);
+
+				return (evaluator.low ? -v : v) == value;
+			};
+
+			cms.insert(cms.end(), qs.begin(), qs.end());
+
+			switch (evaluator.combination) {
+			case Combination::standard:
+				for (auto c : combinations(cms, 5))
+					if (test(mask_bits(c)))
+						return mask_bits(c);
+
+				break;
+			case Combination::greek:
+				for (auto c : combinations(qs, 3)) {
+					auto m = mask_bits(ps) | mask_bits(c);
+
+					if (test(m))
+						return m;
+				}
+
+				break;
+			case Combination::omaha:
+				for (auto c : combinations(ps, 2)) {
+					auto m = mask_bits(c);
+
+					for (auto d : combinations(qs, 3))
+						if (test(m | mask_bits(d)))
+							return m | mask_bits(d);
+				}
+
+				break;
+			case Combination::badugi:
+				for (auto k = 4U; k; --k)
+					for (auto c : combinations(cms, k))
+						if (test(mask_bits(c)))
+							return mask_bits(c);
+
+				break;
+			case Combination::singleton:
+				break;
+			}
+
+			return mask_bits(cms);
+		}
+
 		const Lookup high_hand_opening_lookup = Lookup{ranks::standard}
 			.insert_multisets({{1, 1}}, {1})
 			.insert_multisets({{1, 2}}, {1, 2})
@@ -52,13 +118,10 @@ namespace pokerkit {
 		auto k = street.private_deal_faces.size();
 
 		street_index_ = street_index;
+		discard_card_mask_ = 0;
 
-		if (street_index) {
-			for (auto& p : players_)
-				p.bet = 0;
-
-			max_bet_ = 0;
-		}
+		if (street_index)
+			collect();
 
 		private_deal_count_ = k * std::popcount(statuses_);
 		public_deal_count_ = street.public_deal_count;
@@ -111,45 +174,19 @@ namespace pokerkit {
 		auto n = player_count();
 		std::array<Chip, max_player_count> cs;
 		Chip dead{};
-		Chip live{};
 
 		status_ = false;
 		drawers_ = actors_ = acted_ = 0;
 		betting_ = bring_in_status_ = completion_status_ = false;
 
+		collect();
+
 		for (auto i = 0U; i < n; ++i) {
-			auto& p = players_[i];
 			auto a = r.posted_antes[i];
 
 			dead += a;
-			cs[i] = r.starting_stacks[i] - a - p.stack;
-			live += cs[i];
-			p.bet = 0;
+			cs[i] = r.starting_stacks[i] - a - players_[i].stack;
 		}
-
-		if (std::has_single_bit(statuses_)) {
-			auto& p = players_[std::countr_zero(statuses_)];
-
-			p.stack += dead + live;
-
-			return;
-		}
-
-		auto e = r.evaluators.size();
-		std::vector<Hand> hs(n * e);
-		auto player = [&](Players b) -> Player& {
-			return players_[std::countr_zero(b)];
-		};
-		auto hand = [&](Players b, std::size_t k) -> Hand& {
-			return hs[std::countr_zero(b) * e + k];
-		};
-
-		for (auto b : bits(statuses_))
-			for (auto k = 0U; k < e; ++k)
-				hand(b, k) = r.evaluators[k](
-					player(b).private_card_mask,
-					public_card_mask_
-				);
 
 		struct Pot {
 			Chip amount;
@@ -183,7 +220,7 @@ namespace pokerkit {
 							ps |= bit(i);
 					}
 
-				if (pot_count && (!ps || ps == last))
+				if (pot_count && ps == last)
 					pots[pot_count - 1].amount += amount;
 				else if (amount) {
 					pots[pot_count++] = {amount, ps};
@@ -194,6 +231,34 @@ namespace pokerkit {
 				previous = *it;
 			}
 		};
+		auto player = [&](Players b) -> Player& {
+			return players_[std::countr_zero(b)];
+		};
+
+		if (std::has_single_bit(statuses_)) {
+			auto& p = player(statuses_);
+
+			make_pots(statuses_);
+
+			for (auto j = 0U; j < pot_count; ++j)
+				if (pots[j].players)
+					p.stack += pots[j].amount;
+
+			return;
+		}
+
+		auto e = r.evaluators.size();
+		std::vector<Hand> hs(n * e);
+		auto hand = [&](Players b, std::size_t k) -> Hand& {
+			return hs[std::countr_zero(b) * e + k];
+		};
+
+		for (auto b : bits(statuses_))
+			for (auto k = 0U; k < e; ++k)
+				hand(b, k) = r.evaluators[k](
+					player(b).private_card_mask,
+					public_card_mask_
+				);
 
 		auto split = [&](const Pot& pot, auto push) {
 			auto qualifies = [&](std::size_t k) {
@@ -233,7 +298,7 @@ namespace pokerkit {
 				if (first)
 					share += pot.amount % d;
 
-				push(share, ws);
+				push(share, ws, k);
 				first = false;
 			}
 		};
@@ -243,25 +308,142 @@ namespace pokerkit {
 		make_pots(statuses_);
 
 		for (auto j = 0U; j < pot_count; ++j)
-			split(pots[j], [&](Chip, Players ws) {
+			split(pots[j], [&](Chip, Players ws, std::size_t) {
 				winners |= ws;
 			});
 
+		auto position = std::ranges::any_of(
+			r.streets,
+			[](const Street& s) {
+				return s.open == Open::position;
+			}
+		);
+		auto ordered = [&](Mask card_mask) {
+			std::vector<std::pair<std::uint16_t, Mask>> ocms;
+			std::vector<Mask> cms;
+
+			for (auto b : bits(card_mask)) {
+				auto o = deal_orders_[std::countr_zero(b)];
+
+				ocms.emplace_back(o, b);
+			}
+
+			std::ranges::sort(ocms);
+
+			for (auto [_, cm] : ocms)
+				cms.push_back(cm);
+
+			return cms;
+		};
+		auto key = [&](Players b, std::size_t k) {
+			const auto& ev = r.evaluators[k];
+			const auto& rs = ev.lookup.ranks;
+			Mask m{};
+			Mask km{};
+
+			if (hand(b, k))
+				m = combination(
+					ev,
+					ordered(player(b).private_card_mask),
+					ordered(public_card_mask_),
+					*hand(b, k)
+				);
+
+			for (auto c : bits(m)) {
+				auto o = std::countr_zero(c);
+				auto q = to_rank(o / suit_count);
+				auto i = std::ranges::find(rs, q) - rs.begin();
+
+				km |= 1ULL << (i * suit_count + o % suit_count);
+			}
+
+			return km;
+		};
+		auto odd = [&](Players ws, std::size_t k) {
+			auto o = ws & -ws;
+
+			if (!position) {
+				auto best = key(o, k);
+
+				for (auto b : bits(ws & ~o))
+					if (auto c = key(b, k); c > best) {
+						best = c;
+						o = b;
+					}
+			}
+
+			return o;
+		};
+		std::array<Chip, max_player_count> amounts;
+		Players previous{};
+		Chip total{};
+		auto push = [&](Chip share, Players ws, std::size_t k) {
+			auto wc = static_cast<Chip>(std::popcount(ws));
+
+			if (!share || !wc)
+				return;
+
+			auto o = wc > 1 ? odd(ws, k) : ws;
+			auto amount = [&](Chip c, Players b) {
+				return c / wc + (b == o ? c % wc : 0);
+			};
+			auto same = ws == previous;
+			auto even = same;
+
+			total = (same ? total : 0) + share;
+
+			if (same)
+				for (auto b : bits(ws)) {
+					auto c = amount(total, b);
+
+					if (c < amounts[std::countr_zero(b)])
+						even = false;
+				}
+
+			for (auto b : bits(ws)) {
+				auto& a = amounts[std::countr_zero(b)];
+				auto c = amount(share, b);
+
+				if (even)
+					c = amount(total, b) - a;
+
+				player(b).stack += c;
+				a = (same ? a : 0) + c;
+			}
+
+			previous = ws;
+		};
+
 		make_pots(winners);
 
-		for (auto j = 0U; j < pot_count; ++j)
-			split(pots[j], [&](Chip share, Players ws) {
-				auto wc = static_cast<Chip>(std::popcount(ws));
+		for (auto j = 0U; j < pot_count; ++j) {
+			previous = 0;
+			split(pots[j], push);
+		}
+	}
 
-				if (!wc)
-					return;
+	void State::collect() {
+		Chip first{};
+		Chip second{};
+		std::size_t j{};
 
-				for (auto b : bits(ws))
-					player(b).stack += share / wc;
+		for (auto i = 0U; i < players_.size(); ++i) {
+			auto b = players_[i].bet;
 
-				// The odd chips go to the first winner.
-				player(ws).stack += share % wc;
-			});
+			if (b > first) {
+				second = first;
+				first = b;
+				j = i;
+			} else if (b > second)
+				second = b;
+		}
+
+		players_[j].stack += first - second;
+
+		for (auto& p : players_)
+			p.bet = 0;
+
+		max_bet_ = 0;
 	}
 
 	void State::begin_betting() {
@@ -294,7 +476,7 @@ namespace pokerkit {
 
 		cursor_ = opener();
 		acted_ = 0;
-		bet_raise_count_ = 0;
+		bet_raise_count_ = max_bet_ != 0;
 		max_bet_raise_ = 0;
 		short_all_in_sum_ = 0;
 		bring_in_status_ = !street_index_ && r.bring_in;
@@ -335,7 +517,7 @@ namespace pokerkit {
 				if (!(statuses_ & bit(i)) || !m)
 					continue;
 
-				m = (m >> suit_count) | ((m & suit_mask) << 48);
+				m = ace_high(m);
 
 				if (std::countr_zero(m) < best) {
 					best = std::countr_zero(m);
@@ -363,13 +545,16 @@ namespace pokerkit {
 			break;
 		}
 		case Open::low_hand:
-		case Open::high_hand: {
-			auto low = rules_->streets[street_index_].open
-				== Open::low_hand;
+		case Open::high_hand:
+		case Open::high_hand_then_high_card: {
+			auto open = rules_->streets[street_index_].open;
+			auto low = open == Open::low_hand;
+			auto tie = open == Open::high_hand_then_high_card;
 			const auto& l = low
 				? low_hand_opening_lookup
 				: high_hand_opening_lookup;
 			std::optional<Value> best;
+			Mask top{};
 
 			for (auto i = 0U; i < n; ++i) {
 				auto m = players_[i].up_card_mask;
@@ -378,9 +563,15 @@ namespace pokerkit {
 					continue;
 
 				auto v = l.query(m);
+				auto h = ace_high(m);
 
-				if (!best || (low ? v < *best : v > *best)) {
+				if (
+					!best
+					|| (low ? v < *best : v > *best)
+					|| (tie && v == *best && h > top)
+				) {
 					best = v;
+					top = h;
 					o = i;
 				}
 			}
@@ -402,28 +593,63 @@ namespace pokerkit {
 		return i;
 	}
 
+	Chip State::call_to() const {
+		const auto& r = *rules_;
+		auto a = max_bet_;
+
+		if (completion_status_)
+			a = std::max(a, r.bring_in);
+
+		if (r.full_blind_straddle && !street_index_)
+			a = std::max(a, std::ranges::max(r.blind_straddles));
+
+		return a;
+	}
+
+	bool State::open_pair() const {
+		for (auto b : bits(statuses_)) {
+			auto m = players_[std::countr_zero(b)].up_card_mask;
+
+			for (; m; m >>= suit_count)
+				if (std::popcount(m & suit_mask) > 1)
+					return true;
+		}
+
+		return false;
+	}
+
 	std::pair<Chip, Chip> State::raise_to_range() const {
 		const auto& r = *rules_;
 		const auto& p = players_[next(actors_, cursor_)];
 		auto all_in = p.stack + p.bet;
+		auto t = call_to();
 		auto min = std::max(
 			max_bet_raise_,
 			r.streets[street_index_].min_bet_raise
 		);
 
 		if (!completion_status_)
-			min += max_bet_;
+			min += t;
 
 		min = std::min(min, all_in);
 
 		auto max = all_in;
 
-		if (r.limit == Limit::fixed)
+		if (r.limit == Limit::fixed) {
 			max = min;
-		else if (r.limit == Limit::pot)
+
+			if (r.open_pair_big_bet && open_pair()) {
+				Chip b{};
+
+				for (const auto& s : r.streets)
+					b = std::max(b, s.min_bet_raise);
+
+				max = std::max(min, std::min(all_in, t + b));
+			}
+		} else if (r.limit == Limit::pot && !r.pot_limit_overbet)
 			max = std::min(
 				all_in,
-				std::max(min, 2 * max_bet_ - p.bet + pot())
+				std::max(min, 2 * t - p.bet + pot())
 			);
 
 		return {min, max};
@@ -433,8 +659,13 @@ namespace pokerkit {
 		const auto& d = rules_->deck;
 
 		if (!deck_card_mask_) {
-			deck_card_mask_ = muck_card_mask_;
-			muck_card_mask_ = 0;
+			deck_card_mask_ = muck_card_mask_ & ~discard_card_mask_;
+
+			if (!deck_card_mask_)
+				deck_card_mask_ = muck_card_mask_;
+
+			muck_card_mask_ &= ~deck_card_mask_;
+			discard_card_mask_ &= muck_card_mask_;
 			deck_index_ = 0;
 		}
 
@@ -467,6 +698,8 @@ namespace pokerkit {
 		--private_deal_count_;
 		deck_card_mask_ &= ~card_mask;
 		muck_card_mask_ &= ~card_mask;
+		discard_card_mask_ &= ~card_mask;
+		deal_orders_[std::countr_zero(card_mask)] = deal_order_++;
 	}
 
 	void State::deal_public_card(Mask card_mask) {
@@ -474,6 +707,8 @@ namespace pokerkit {
 		--public_deal_count_;
 		deck_card_mask_ &= ~card_mask;
 		muck_card_mask_ &= ~card_mask;
+		discard_card_mask_ &= ~card_mask;
+		deal_orders_[std::countr_zero(card_mask)] = deal_order_++;
 	}
 
 	const char* State::check_transition() const {
@@ -586,8 +821,6 @@ namespace pokerkit {
 			return e;
 		else if (bring_in_status_)
 			return "pending bring-in or completion";
-		else if (players_[next(actors_, cursor_)].bet >= max_bet_)
-			return "nothing to fold to";
 
 		return nullptr;
 	}
@@ -617,7 +850,8 @@ namespace pokerkit {
 		const auto& street = rules_->streets[street_index_];
 		auto i = next(actors_, cursor_);
 		const auto& p = players_[i];
-		auto call = std::min(p.stack, max_bet_ - p.bet);
+		auto t = call_to();
+		auto call = std::min(p.stack, t - p.bet);
 		Chip c = rules_->limit == Limit::fixed ? 2 : 1;
 
 		if (!bring_in_status_ && c * call < max_bet_raise_)
@@ -633,13 +867,13 @@ namespace pokerkit {
 			&& c * short_all_in_sum_ < max_bet_raise_
 		)
 			return "already acted and facing incomplete all-ins";
-		else if (p.stack <= max_bet_ - p.bet)
+		else if (p.stack <= t - p.bet)
 			return "covered";
 
 		for (auto b : bits(statuses_ & ~bit(i))) {
 			const auto& q = players_[std::countr_zero(b)];
 
-			if (q.stack + q.bet > max_bet_)
+			if (q.stack + q.bet > t)
 				return nullptr;
 		}
 
@@ -661,6 +895,12 @@ namespace pokerkit {
 			return "below the minimum";
 		else if (raise_to > max)
 			return "above the maximum";
+		else if (
+			rules_->limit == Limit::fixed
+			&& raise_to != min
+			&& raise_to != max
+		)
+			return "neither the minimum nor the maximum";
 
 		return nullptr;
 	}
@@ -674,7 +914,10 @@ namespace pokerkit {
 			const std::vector<Chip>& blind_straddles,
 			Chip bring_in,
 			const std::vector<Chip>& starting_stacks,
-			bool automate
+			bool automate,
+			bool open_pair_big_bet,
+			bool full_blind_straddle,
+			bool pot_limit_overbet
 	) {
 		auto n = starting_stacks.size();
 
@@ -752,6 +995,9 @@ namespace pokerkit {
 			bring_in,
 			starting_stacks,
 			automate,
+			open_pair_big_bet,
+			full_blind_straddle,
+			pot_limit_overbet,
 			std::move(pas),
 			cc,
 		});
@@ -795,6 +1041,18 @@ namespace pokerkit {
 
 	bool State::automate() const {
 		return rules_->automate;
+	}
+
+	bool State::open_pair_big_bet() const {
+		return rules_->open_pair_big_bet;
+	}
+
+	bool State::full_blind_straddle() const {
+		return rules_->full_blind_straddle;
+	}
+
+	bool State::pot_limit_overbet() const {
+		return rules_->pot_limit_overbet;
 	}
 
 	std::size_t State::player_count() const {
@@ -857,6 +1115,9 @@ namespace pokerkit {
 	}
 
 	Chip State::pot() const {
+		if (!status_)
+			return 0;
+
 		auto c = rules_->chip_count;
 
 		for (const auto& p : players_)
@@ -953,7 +1214,7 @@ namespace pokerkit {
 		if (!check_call()) {
 			const auto& p = players_[next(actors_, cursor_)];
 
-			a = std::min(p.stack, max_bet_ - p.bet);
+			a = std::min(p.stack, call_to() - p.bet);
 		}
 
 		return a;
@@ -1063,6 +1324,7 @@ namespace pokerkit {
 			p.private_card_mask &= ~cm;
 			p.up_card_mask &= ~cm;
 			muck_card_mask_ |= cm;
+			discard_card_mask_ |= cm;
 		}
 
 		p.private_deal_count += card_masks.size();
@@ -1104,10 +1366,11 @@ namespace pokerkit {
 		verify_call();
 
 		auto& p = players_[pop_actor()];
-		auto a = std::min(p.stack, max_bet_ - p.bet);
+		auto a = std::min(p.stack, call_to() - p.bet);
 
 		p.stack -= a;
 		p.bet += a;
+		max_bet_ = std::max(max_bet_, p.bet);
 		update();
 	}
 
@@ -1152,7 +1415,7 @@ namespace pokerkit {
 		auto a = verify_raise_to(amount);
 		auto i = pop_actor();
 		auto& p = players_[i];
-		auto r = a - max_bet_;
+		auto r = a - call_to();
 
 		p.stack -= a - p.bet;
 		p.bet = a;

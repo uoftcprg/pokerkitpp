@@ -66,10 +66,10 @@ std::vector<Street> triple_draw(
 	std::vector<Face> fs(hole_card_count, Face::down);
 
 	return {
-		{fs, 0, false, Open::position, small_bet, 4},
-		{{}, 0, true, Open::position, small_bet, 4},
-		{{}, 0, true, Open::position, big_bet, 4},
-		{{}, 0, true, Open::position, big_bet, 4},
+		{fs, 0, false, Open::position, small_bet, 5},
+		{{}, 0, true, Open::position, small_bet, 5},
+		{{}, 0, true, Open::position, big_bet, 5},
+		{{}, 0, true, Open::position, big_bet, 5},
 	};
 }
 
@@ -205,12 +205,12 @@ void test_heads_up() {
 
 	s.apply_call();
 
-	check(s, 0, false, 0, {}, 4, 100);
+	check(s, 0, true, 0, {}, 4, 100);
 
 	s.apply_call();
 	s.apply_public_deal(cards("2h7s9d"));
 
-	check(s, 0, false, 0, {}, 2, 98);
+	check(s, 0, true, 0, {}, 2, 98);
 
 	s.apply_call();
 	s.apply_call();
@@ -255,7 +255,7 @@ void test_short_all_in() {
 	check(s, 2, true, 3, {}, {}, {});
 	s.apply_call();
 	s.apply_public_deal(cards("2h7s9d"));
-	check(s, 0, false, 0, {}, 2, 87);
+	check(s, 0, true, 0, {}, 2, 87);
 	s.apply_raise_to(20);
 	check(s, 1, true, 20, {}, 40, 87);
 	s.apply_raise_to(87);
@@ -298,9 +298,9 @@ void test_pot_limit_omaha_holdem() {
 	check(s, 2, true, 16, {}, 39, 92);
 	s.apply_call();
 	s.apply_public_deal(cards("As7d2h"));
-	check(s, 0, false, 0, {}, 2, 69);
+	check(s, 0, true, 0, {}, 2, 69);
 	s.apply_call();
-	check(s, 1, false, 0, {}, 2, 69);
+	check(s, 1, true, 0, {}, 2, 69);
 	s.apply_raise_to(40);
 	check(s, 2, true, 40, {}, 80, 177);
 
@@ -312,7 +312,7 @@ void test_pot_limit_omaha_holdem() {
 void test_fixed_limit_texas_holdem() {
 	State s{
 		Limit::fixed,
-		holdem(2, 2, 4, 4),
+		holdem(2, 2, 4, 5),
 		deck::standard,
 		{evaluator::standard_high},
 		{},
@@ -339,13 +339,18 @@ void test_fixed_limit_texas_holdem() {
 		s.apply_call();
 
 	s.apply_public_deal(cards("2h7s9d"));
-	check(s, 0, false, 0, {}, 2, 2);
+	check(s, 0, true, 0, {}, 2, 2);
+
+	for (auto i = 0; i < 5; ++i)
+		s.apply_raise_to();
+
+	check(s, 1, true, 6, {}, {}, {});
 }
 
 void test_seven_card_stud() {
 	State s{
 		Limit::fixed,
-		stud(false, 4, 8, 4),
+		stud(false, 4, 8, 5),
 		deck::standard,
 		{evaluator::standard_high},
 		{1, 1, 1},
@@ -380,13 +385,13 @@ void test_seven_card_stud() {
 	for (auto c : cards("Kh3cAs"))
 		s.apply_private_deal({c});
 
-	check(s, 2, false, 0, {}, 4, 4);
+	check(s, 2, true, 0, {}, 4, 4);
 }
 
 void test_razz() {
 	State s{
 		Limit::fixed,
-		stud(true, 2, 4, 4),
+		stud(true, 2, 4, 5),
 		deck::regular,
 		{evaluator::regular_low},
 		{1, 1, 1},
@@ -409,13 +414,13 @@ void test_razz() {
 	for (auto c : cards("9c2s7d"))
 		s.apply_private_deal({c});
 
-	check(s, 1, false, 0, {}, 2, 2);
+	check(s, 1, true, 0, {}, 2, 2);
 }
 
 void test_omaha_hi_lo() {
 	State s{
 		Limit::fixed,
-		holdem(4, 2, 4, 4),
+		holdem(4, 2, 4, 5),
 		deck::standard,
 		{evaluator::omaha, evaluator::omaha_eight_or_better_low},
 		{},
@@ -498,7 +503,7 @@ void test_deuce_to_seven_lowball_triple_draw() {
 
 	assert(std::popcount(s.private_card_mask(2)) == 5);
 	assert(!s.query_draw());
-	check(s, 0, false, 0, {}, 2, 2);
+	check(s, 0, true, 0, {}, 2, 2);
 
 	s.apply_call();
 	s.apply_raise_to();
@@ -524,9 +529,9 @@ void test_kuhn_poker() {
 	s.apply_private_deal(cards("Js"));
 	s.apply_private_deal(cards("Ks"));
 
-	check(s, 0, false, 0, {}, 1, 1);
+	check(s, 0, true, 0, {}, 1, 1);
 	s.apply_call();
-	check(s, 1, false, 0, {}, 1, 1);
+	check(s, 1, true, 0, {}, 1, 1);
 	s.apply_raise_to();
 	check(s, 0, true, 1, {}, {}, {});
 
@@ -546,7 +551,7 @@ void test_community_card() {
 
 	State s{
 		Limit::fixed,
-		stud(false, 2, 4, 4),
+		stud(false, 2, 4, 5),
 		deck,
 		{evaluator::standard_high},
 		std::vector<Chip>(8, 1),
@@ -584,8 +589,8 @@ void test_automation() {
 	std::vector<std::vector<Street>> streets{
 		holdem(2, 2, 2, {}),
 		holdem(4, 2, 2, {}),
-		holdem(2, 2, 4, 4),
-		stud(false, 2, 4, 4),
+		holdem(2, 2, 4, 5),
+		stud(false, 2, 4, 5),
 		triple_draw(5, 2, 4),
 	};
 	std::vector<Limit> limits{
@@ -663,7 +668,7 @@ void test_automation() {
 				s.apply_draw(ds);
 			} else if (s.query_bring_in() && r < 50)
 				s.apply_bring_in();
-			else if (r < 15 && s.query_fold())
+			else if (r < 15 && s.call_amount() > Chip{})
 				s.apply_fold();
 			else if (r < 70 && s.query_call())
 				s.apply_call();
@@ -674,7 +679,7 @@ void test_automation() {
 			else if (s.query_call())
 				s.apply_call();
 			else
-				s.apply_raise_to();
+				s.apply_bring_in();
 		}
 
 		Payoff sum{};
@@ -724,8 +729,7 @@ void test_transgressions() {
 	s.apply_call();
 	s.apply_call();
 
-	assert(!s.query_fold());
-	assert_transgression([&] { s.apply_fold(); });
+	assert(s.query_fold());
 
 	s.apply_raise_to(100);
 	s.apply_fold();
@@ -786,6 +790,218 @@ void test_transgressions() {
 	});
 }
 
+void test_open_pair_big_bet() {
+	State s{
+		Limit::fixed,
+		stud(false, 2, 4, 5),
+		deck::standard,
+		{evaluator::standard_high},
+		{1, 1, 1},
+		{},
+		1,
+		{50, 50, 50},
+		false,
+		true,
+	};
+
+	for (auto c : cards("AcKcQdAdKdJd7s7h2s"))
+		s.apply_private_deal({c});
+
+	check(s, 2, false, {}, 1, 2, 2);
+	s.apply_bring_in();
+	s.apply_call();
+	s.apply_call();
+
+	for (auto c : cards("7d3c9h"))
+		s.apply_private_deal({c});
+
+	check(s, 0, true, 0, {}, 2, 4);
+	assert(!s.query_raise_to(3));
+	s.apply_raise_to(4);
+	check(s, 1, true, 4, {}, 8, 8);
+	s.apply_raise_to();
+	check(s, 2, true, 8, {}, 12, 12);
+}
+
+void test_full_blind_straddle() {
+	State s{
+		Limit::no,
+		holdem(2, 2, 2, {}),
+		deck::standard,
+		{evaluator::standard_high},
+		{},
+		{1, 2},
+		0,
+		{100, 1, 100},
+		false,
+		false,
+		true,
+	};
+
+	for (auto c : {"AcAd", "KcKd", "QcQd"})
+		s.apply_private_deal(cards(c));
+
+	check(s, 2, true, 2, {}, 4, 100);
+	s.apply_call();
+	check(s, 0, true, 1, {}, 4, 100);
+	s.apply_call();
+	s.apply_public_deal(cards("2h7s9d"));
+	check(s, 0, true, 0, {}, 2, 98);
+}
+
+void test_pot_limit_overbet() {
+	State s{
+		Limit::pot,
+		holdem(4, 2, 2, {}),
+		deck::standard,
+		{evaluator::omaha},
+		{},
+		{1, 2},
+		0,
+		{200, 200, 200},
+		false,
+		false,
+		false,
+		true,
+	};
+
+	for (auto c : {"AcAdKcKd", "2c3c4c5c", "9h9sTsTh"})
+		s.apply_private_deal(cards(c));
+
+	check(s, 2, true, 2, {}, 4, 200);
+}
+
+void test_short_bring_in() {
+	State s{
+		Limit::fixed,
+		stud(false, 4, 8, 5),
+		deck::standard,
+		{evaluator::standard_high},
+		{1, 1, 1},
+		{},
+		2,
+		{50, 2, 50},
+		false,
+	};
+
+	for (auto c : cards("AcKcQdAdKdJd7s2s8h"))
+		s.apply_private_deal({c});
+
+	check(s, 1, false, {}, 1, {}, {});
+	s.apply_bring_in();
+	check(s, 2, true, 2, {}, 4, 4);
+	s.apply_call();
+	check(s, 0, true, 2, {}, 4, 4);
+	s.apply_raise_to();
+	check(s, 2, true, 2, {}, 8, 8);
+	assert((s.bets() == std::vector<Chip>{4, 1, 2}));
+}
+
+void test_nonstandard_folds() {
+	auto make = [](
+			const std::vector<Chip>& blinds,
+			const std::vector<Chip>& stacks
+	) {
+		State s{
+			Limit::no,
+			holdem(2, blinds[1], blinds[1], {}),
+			deck::standard,
+			{evaluator::standard_high},
+			{},
+			blinds,
+			0,
+			stacks,
+			false,
+		};
+
+		for (auto c : {"AcAd", "KcKd", "QcQd"})
+			s.apply_private_deal(cards(c));
+
+		return s;
+	};
+	auto s = make({1, 2, 4}, {1, 200, 200});
+
+	check(s, 1, true, 2, {}, 6, 200);
+	s.apply_fold();
+	check(s, 2, true, 0, {}, {}, {});
+	s.apply_fold();
+
+	assert(!s.status() && s.pot() == 0);
+	assert((s.stacks() == std::vector<Chip>{3, 198, 198}));
+
+	s = make({1, 2}, {100, 100, 30});
+	s.apply_raise_to(30);
+	s.apply_raise_to(60);
+	s.apply_call();
+	s.apply_public_deal(cards("2h7s9d"));
+	check(s, 0, true, 0, {}, 2, 40);
+	s.apply_fold();
+	check(s, 1, true, 0, {}, {}, {});
+	s.apply_fold();
+
+	assert((s.stacks() == std::vector<Chip>{40, 40, 90}));
+
+	s = make({2, 4}, {3, 13, 119});
+	s.apply_fold();
+	check(s, 0, true, 1, {}, {}, {});
+	s.apply_call();
+	check(s, 1, true, 0, {}, {}, {});
+	s.apply_fold();
+
+	assert((s.stacks() == std::vector<Chip>{6, 10, 119}));
+}
+
+void test_draw_reserve() {
+	auto make = [](std::size_t deck_size) {
+		auto d = Face::down;
+		auto o = Open::position;
+		std::vector<Mask> deck{
+			deck::standard.begin(),
+			deck::standard.begin() + deck_size,
+		};
+		State s{
+			Limit::no,
+			{
+				{{d, d, d}, 0, false, o, 2, {}},
+				{{}, 0, true, o, 2, {}},
+			},
+			deck,
+			{evaluator::standard_high},
+			{},
+			{1, 2},
+			0,
+			{100, 100, 100},
+			true,
+		};
+
+		s.apply_fold();
+		s.apply_call();
+		s.apply_call();
+
+		return s;
+	};
+	const auto& d = deck::standard;
+	auto s = make(12);
+
+	s.apply_draw({d[0], d[3], d[6]});
+
+	assert(s.private_card_mask(0) == (d[9] | d[10] | d[11]));
+
+	s.apply_draw({d[1], d[4], d[7]});
+
+	assert(s.private_card_mask(1) == (d[2] | d[5] | d[8]));
+
+	s = make(9);
+	s.apply_draw({d[0], d[3], d[6]});
+
+	assert(s.private_card_mask(0) == (d[2] | d[5] | d[8]));
+
+	s.apply_draw({d[1], d[4], d[7]});
+
+	assert(s.private_card_mask(1) == (d[0] | d[1] | d[3]));
+	assert(s.deck_card_mask() == (d[4] | d[6] | d[7]));
+}
+
 void test_all_in_runout() {
 	State s{
 		Limit::no,
@@ -830,6 +1046,12 @@ int main() {
 	test_automation();
 	test_transgressions();
 	test_all_in_runout();
+	test_open_pair_big_bet();
+	test_full_blind_straddle();
+	test_pot_limit_overbet();
+	test_short_bring_in();
+	test_nonstandard_folds();
+	test_draw_reserve();
 
 	return 0;
 }

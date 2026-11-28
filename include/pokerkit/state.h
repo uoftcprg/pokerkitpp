@@ -4,6 +4,7 @@
 #include <pokerkit/hand.h>
 #include <pokerkit/utility.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,7 +18,15 @@ namespace pokerkit {
 	using Chip = std::size_t;
 	using Payoff = std::make_signed_t<Chip>;
 
-	enum class Open {position, low_card, high_card, low_hand, high_hand};
+	enum class Open {
+		position,
+		low_card,
+		high_card,
+		low_hand,
+		high_hand,
+		high_hand_then_high_card,
+	};
+
 	enum class Face {up, down};
 
 	struct Street {
@@ -48,6 +57,9 @@ namespace pokerkit {
 			Chip bring_in;
 			std::vector<Chip> starting_stacks;
 			bool automate;
+			bool open_pair_big_bet;
+			bool full_blind_straddle;
+			bool pot_limit_overbet;
 			std::vector<Chip> posted_antes;
 			Chip chip_count;
 		};
@@ -75,6 +87,7 @@ namespace pokerkit {
 		Mask public_card_mask_{};
 		Mask deck_card_mask_{};
 		Mask muck_card_mask_{};
+		Mask discard_card_mask_{};
 		Chip max_bet_{};
 		Chip max_bet_raise_{};
 		Chip short_all_in_sum_{};
@@ -82,14 +95,19 @@ namespace pokerkit {
 		bool bring_in_status_{};
 		bool completion_status_{};
 		bool status_{true};
+		std::array<std::uint16_t, 64> deal_orders_{};
+		std::uint16_t deal_order_{};
 
 		void setup(std::size_t street_index);
 		void update();
 		void teardown();
+		void collect();
 
 		void begin_betting();
 		std::size_t opener() const;
 		std::size_t pop_actor();
+		Chip call_to() const;
+		bool open_pair() const;
 		std::pair<Chip, Chip> raise_to_range() const;
 		Mask pop_card();
 		void deal_private_card(
@@ -136,7 +154,10 @@ namespace pokerkit {
 			const std::vector<Chip>& blind_straddles,
 			Chip bring_in,
 			const std::vector<Chip>& starting_stacks,
-			bool automate
+			bool automate,
+			bool open_pair_big_bet = false,
+			bool full_blind_straddle = false,
+			bool pot_limit_overbet = false
 		);
 
 		Limit limit() const;
@@ -148,6 +169,9 @@ namespace pokerkit {
 		Chip bring_in() const;
 		const std::vector<Chip>& starting_stacks() const;
 		bool automate() const;
+		bool open_pair_big_bet() const;
+		bool full_blind_straddle() const;
+		bool pot_limit_overbet() const;
 		std::size_t player_count() const;
 
 		bool status() const;
