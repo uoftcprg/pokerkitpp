@@ -1,124 +1,135 @@
 #include <pokerkit/hand.h>
 
+#include <pokerkit/lookup.h>
+#include <pokerkit/utility.h>
+
 #include <algorithm>
-#include <functional>
-#include <generator>
-#include <ranges>
-#include <vector>
-#include <algorithm>
+#include <cstddef>
+#include <limits>
 
 namespace pokerkit {
-	static std::generator<Mask> standard_combinations(
-			Mask private_card_mask,
-			Mask public_card_mask
+	template<typename F> static void subsets(
+			const Mask* card_masks,
+			std::size_t count,
+			std::size_t k,
+			Mask card_mask,
+			F& f
 	) {
-		auto cm = private_card_mask | public_card_mask;
+		if (!k)
+			f(card_mask);
+		else if (k == 1)
+			for (std::size_t i{}; i < count; ++i)
+				f(card_mask ^ card_masks[i]);
+		else if (k == 2)
+			for (std::size_t i{1}; i < count; ++i) {
+				auto cm = card_mask ^ card_masks[i];
 
-		co_yield std::ranges::elements_of(submasks(cm, 5));
+				for (std::size_t j{}; j < i; ++j)
+					f(cm ^ card_masks[j]);
+			}
+		else
+			for (auto i = k - 1; i < count; ++i)
+				subsets(
+					card_masks,
+					i,
+					k - 1,
+					card_mask ^ card_masks[i],
+					f
+				);
 	}
 
-	static std::generator<Mask> greek_combinations(
-			Mask private_card_mask,
-			Mask public_card_mask
+	template<typename F> static void subsets(
+			Mask card_mask,
+			std::size_t k,
+			F f
 	) {
-		for (auto cm : submasks(public_card_mask, 3))
-			co_yield private_card_mask | cm;
+		Mask cms[64];
+		std::size_t n{};
+
+		for (auto cm : bits(card_mask))
+			cms[n++] = cm;
+
+		if (n < k)
+			return;
+
+		if (n - k < k)
+			subsets(cms, n, n - k, card_mask, f);
+		else
+			subsets(cms, n, k, Mask{}, f);
 	}
 
-	static std::generator<Mask> omaha_combinations(
-			Mask private_card_mask,
-			Mask public_card_mask
-	) {
-		for (auto cm : submasks(private_card_mask, 2))
-			co_yield std::ranges::elements_of(
-				greek_combinations(cm, public_card_mask)
-			);
-	}
-
-	static std::generator<Mask> badugi_combinations(
-			Mask private_card_mask,
-			Mask public_card_mask
-	) {
-		auto cm = private_card_mask | public_card_mask;
-
-		for (auto k = 4; k >= 1; --k)
-			co_yield std::ranges::elements_of(submasks(cm, k));
-	}
-
-	static std::generator<Mask> singleton_combinations(
-			Mask private_card_mask,
-			Mask public_card_mask
-	) {
-		co_yield private_card_mask | public_card_mask;
-	}
-
-	Hand evaluate(
+	static Hand evaluate(
 			const Lookup& lookup,
 			bool low,
+			Combination combination,
 			Mask private_card_mask,
-			Mask public_card_mask,
-			std::function<std::generator<Mask>(Mask, Mask)>
-				combinations
+			Mask public_card_mask
 	) {
-		using namespace std::placeholders;
+		constexpr auto none = std::numeric_limits<Value>::min();
+		auto best = none;
+		auto update = [&](Mask card_mask) {
+			if (auto v = lookup.find(card_mask))
+				best = std::max(best, low ? -*v : *v);
+		};
+		auto m = lookup.card_mask();
+		auto complete = [&](Mask card_mask) {
+			subsets(
+				public_card_mask & m,
+				3,
+				[&](Mask cm) {
+					update(card_mask | cm);
+				}
+			);
+		};
+		auto cm = private_card_mask | public_card_mask;
 
-		auto vs = combinations(private_card_mask, public_card_mask)
-			| std::views::filter(
-				std::bind(&Lookup::test, &lookup, _1)
-			)
-			| std::views::transform(
-				std::bind(&Lookup::query, &lookup, _1)
-			)
-			| std::ranges::to<std::vector>();
-		Hand h;
+		switch (combination) {
+		case Combination::standard:
+			subsets(cm & m, 5, update);
 
-		if (!vs.empty()) {
-			if (low)
-				h = -std::ranges::max(vs, {}, std::negate{});
-			else
-				h = std::ranges::max(vs);
+			break;
+		case Combination::greek:
+			complete(private_card_mask);
+
+			break;
+		case Combination::omaha:
+			subsets(private_card_mask & m, 2, complete);
+
+			break;
+		case Combination::badugi:
+			for (auto k = 4U; k; --k)
+				subsets(cm & m, k, update);
+
+			break;
+		case Combination::singleton:
+			update(cm);
+
+			break;
 		}
 
-		return h;
+		return best == none ? Hand{} : Hand{best};
 	}
 
 	Hand Evaluator::operator()(
 			Mask private_card_mask,
 			Mask public_card_mask
 	) const {
-		static std::function<std::generator<Mask>(Mask, Mask)> cs[]{
-			standard_combinations,
-			greek_combinations,
-			omaha_combinations,
-			badugi_combinations,
-			singleton_combinations,
-		};
-
 		return evaluate(
 			lookup,
 			low,
+			combination,
 			private_card_mask,
-			public_card_mask,
-			cs[std::to_underlying(combination)]
+			public_card_mask
 		);
 	}
 
 	Hand Evaluator::operator()(Mask card_mask) const {
-		static std::function<std::generator<Mask>(Mask, Mask)> cs[]{
-			standard_combinations,
-			standard_combinations,
-			standard_combinations,
-			badugi_combinations,
-			singleton_combinations,
-		};
+		auto c = combination;
 
-		return evaluate(
-			lookup,
-			low,
-			card_mask,
-			{},
-			cs[std::to_underlying(combination)]
-		);
+		if (c == Combination::greek || c == Combination::omaha)
+			c = Combination::standard;
+
+		return evaluate(lookup, low, c, card_mask, {});
 	}
 
 	namespace evaluator {

@@ -3,18 +3,47 @@
 #include <pokerkit/utility.h>
 
 #include <algorithm>
+#include <bit>
 #include <deque>
 #include <generator>
 #include <ranges>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace pokerkit {
+	void Lookup::put(Key key, Value value) {
+		if (2 * (size + 1) > slots.size()) {
+			std::vector<Slot> ss(2 * slots.size());
+
+			std::swap(slots, ss);
+			size = 0;
+
+			for (auto [k, v] : ss)
+				if (k)
+					put(k, v);
+		}
+
+		auto n = slots.size() - 1;
+		auto i = key * 0x9E3779B97F4A7C15ULL >> std::countl_zero(n);
+
+		for (; slots[i].key && slots[i].key != key; i = (i + 1) & n);
+
+		if (!slots[i].key)
+			++size;
+
+		slots[i] = {key, value};
+	}
+
 	bool Lookup::test(Mask card_mask) const {
-		return contains(key(card_mask));
+		return find(card_mask).has_value();
 	}
 
 	Value Lookup::query(Mask card_mask) const {
-		return at(key(card_mask));
+		if (auto v = find(card_mask))
+			return *v;
+
+		throw std::out_of_range{"no lookup entry"};
 	}
 
 	Lookup& Lookup::insert(
@@ -34,8 +63,12 @@ namespace pokerkit {
 
 		k <<= suit_count;
 
+		for (auto [r, c] : rank_counts)
+			if (c)
+				card_mask_ |= mask(r) * suit_mask;
+
 		for (auto sc : suit_counts)
-			(*this)[k | sc] = value;
+			put(k | sc, value);
 
 		++value;
 

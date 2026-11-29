@@ -16,7 +16,7 @@ file(GLOB SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
 nanobind_add_module(pokerkitpp NB_STATIC python/pokerkitpp.cpp ${SOURCES})
 target_include_directories(pokerkitpp PRIVATE include)
-target_compile_options(pokerkitpp PRIVATE -std=c++26 -mbmi2)
+target_compile_options(pokerkitpp PRIVATE -std=c++26 -mbmi2 -mpopcnt)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES Clang)
 	target_compile_options(pokerkitpp PRIVATE -fsized-deallocation)

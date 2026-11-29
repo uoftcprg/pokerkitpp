@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <optional>
 #include <ranges>
 #include <unordered_map>
 #include <vector>
@@ -15,28 +16,34 @@ namespace pokerkit {
 	using Key = Mask;
 
 	constexpr Key key(Mask card_mask) {
-		Key k{};
-		Key sm{};
+		constexpr auto nm = 0x0F0F0F0F0F0F0F0FULL;
+		auto m = card_mask & 0xFFFFFFFFFFFFFULL;
+		auto c = m - (m >> 1 & 0x5555555555555ULL);
+		auto s = m | m >> 32;
 
-		for (auto i = 0U; i < rank_count; ++i) {
-			auto m = card_mask & suit_mask;
+		c = (c & 0x3333333333333ULL) + (c >> 2 & 0x3333333333333ULL);
+		c = std::byteswap((c & nm) << 4 | (c >> 4 & nm));
+		s |= s >> 16;
+		s |= s >> 8;
+		s |= s >> 4;
 
-			k <<= suit_count;
-			k |= std::popcount(m);
-			sm |= m;
-			card_mask >>= suit_count;
-		}
-
-		k <<= suit_count;
-		k |= std::popcount(sm);
-
-		return k;
+		return c >> 8 | std::popcount(s & suit_mask);
 	}
 
 	using Value = int;
 
-	class Lookup : public std::unordered_map<Key, Value> {
+	class Lookup {
+		struct Slot {
+			Key key;
+			Value value;
+		};
+
+		std::vector<Slot> slots;
+		std::size_t size;
 		Value value;
+		Mask card_mask_;
+
+		void put(Key key, Value value);
 	public:
 		using Count = std::size_t;
 		using Counts = std::map<Count, Count, std::greater<>>;
@@ -46,11 +53,15 @@ namespace pokerkit {
 		const std::vector<Rank> ranks;
 
 		template<typename Ranks> Lookup(const Ranks& ranks) :
-				std::unordered_map<Key, Value>{},
+				slots(16),
+				size{},
 				value{},
+				card_mask_{},
 				ranks{ranks | std::ranges::to<std::vector>()} {
 		}
 
+		Mask card_mask() const;
+		std::optional<Value> find(Mask card_mask) const;
 		bool test(Mask card_mask) const;
 		Value query(Mask card_mask) const;
 		Lookup& insert(
@@ -67,6 +78,22 @@ namespace pokerkit {
 			bool wrap = true
 		);
 	};
+
+	inline Mask Lookup::card_mask() const {
+		return card_mask_;
+	}
+
+	inline std::optional<Value> Lookup::find(Mask card_mask) const {
+		auto k = key(card_mask);
+		auto n = slots.size() - 1;
+		auto i = k * 0x9E3779B97F4A7C15ULL >> std::countl_zero(n);
+
+		for (; slots[i].key; i = (i + 1) & n)
+			if (slots[i].key == k)
+				return slots[i].value;
+
+		return std::nullopt;
+	}
 
 	namespace lookup {
 		extern const Lookup standard;
