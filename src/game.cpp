@@ -140,9 +140,14 @@ namespace pokerkit {
 	}
 
 	std::vector<Chip> Values::operator()(std::size_t count) const {
-		auto vs = value ? std::vector<Chip>(count, *value) : values;
+		std::vector<Chip> vs(count, value.value_or(0));
 
-		vs.resize(count);
+		if (!value)
+			std::copy_n(
+				values.begin(),
+				std::min(count, values.size()),
+				vs.begin()
+			);
 
 		return vs;
 	}

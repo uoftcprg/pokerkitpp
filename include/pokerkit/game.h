@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <optional>
 #include <random>
+#include <utility>
 #include <vector>
 
 namespace pokerkit {
@@ -793,7 +794,7 @@ namespace pokerkit {
 		return {
 			limit,
 			streets,
-			d,
+			std::move(d),
 			evaluators,
 			antes(player_count),
 			blind_straddles(player_count),

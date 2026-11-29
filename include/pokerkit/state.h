@@ -79,7 +79,6 @@ namespace pokerkit {
 			bool full_blind_straddle;
 			bool pot_limit_overbet;
 			bool record;
-			std::vector<Chip> posted_antes;
 			Chip chip_count;
 		};
 
@@ -129,6 +128,7 @@ namespace pokerkit {
 			Chip amount
 		);
 
+		Chip posted_ante(std::size_t player_index) const;
 		void begin_betting();
 		std::size_t opener() const;
 		std::size_t pop_actor();
@@ -173,13 +173,13 @@ namespace pokerkit {
 
 		State(
 			Limit limit,
-			const std::vector<Street>& streets,
-			const std::vector<Mask>& deck,
-			const std::vector<Evaluator>& evaluators,
-			const std::vector<Chip>& antes,
-			const std::vector<Chip>& blind_straddles,
+			std::vector<Street> streets,
+			std::vector<Mask> deck,
+			std::vector<Evaluator> evaluators,
+			std::vector<Chip> antes,
+			std::vector<Chip> blind_straddles,
 			Chip bring_in,
-			const std::vector<Chip>& starting_stacks,
+			std::vector<Chip> starting_stacks,
 			bool automate,
 			bool open_pair_big_bet = false,
 			bool full_blind_straddle = false,
