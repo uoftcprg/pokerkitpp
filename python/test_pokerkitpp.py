@@ -447,5 +447,161 @@ class HandHistoryTestCase(TestCase):
         self.assertEqual(count, 180)
 
 
+class AnalysisTestCase(TestCase):
+    HIGH = [pk.evaluator.standard_high]
+
+    def equities(self, raw_ranges, raw_board, sample_count, **kwargs):
+        return pk.calculate_equities(
+            [pk.parse_range(r) for r in raw_ranges],
+            pk.to_card_mask(raw_board),
+            2,
+            5,
+            pk.deck.standard,
+            self.HIGH,
+            sample_count=sample_count,
+            **kwargs,
+        )
+
+    def test_parse_range(self):
+        masks = {pk.to_card_mask(f'A{s}K{s}') for s in 'cdhs'}
+
+        self.assertEqual(pk.parse_range('AKs'), masks)
+        self.assertEqual(len(pk.parse_range('JJ+')), 24)
+        self.assertEqual(len(pk.parse_range('QT+')), 32)
+        self.assertEqual(len(pk.parse_range('JTs-KQs')), 12)
+        self.assertEqual(
+            len(pk.parse_range('7s8s 27         AK', 'ATs+')),
+            45,
+        )
+        self.assertEqual(len(pk.parse_range('99+;2h7s')), 37)
+        self.assertEqual(pk.ranks.standard, '23456789TJQKA')
+        self.assertEqual(
+            len(pk.parse_range('AA+', rank_order=pk.ranks.regular)),
+            78,
+        )
+
+        for raw_range in ('A2-A5', '1d', 'AsK', 'AKx'):
+            with self.assertRaises(ValueError):
+                pk.parse_range(raw_range)
+
+        with self.assertRaises(ValueError):
+            pk.parse_range('22+', rank_order=pk.ranks.short_deck_holdem)
+
+        with self.assertRaises(ValueError):
+            pk.parse_range('AK', rank_order='AKX')
+
+    def test_calculate_equities(self):
+        generator = pk.Generator(0)
+        equities = self.equities(('AA', '22'), '', 100000, generator=generator)
+
+        self.assertAlmostEqual(sum(equities), 1)
+        self.assertAlmostEqual(equities[0], 0.8222, delta=0.01)
+        self.assertEqual(
+            self.equities(('2h2c', '3h3c', 'AhKh'), '3s3d4c', 1000),
+            [0, 1, 0],
+        )
+        self.assertEqual(
+            self.equities(('3d3h', '3c3s'), 'Tc8d6h4s', 1000),
+            [0.5, 0.5],
+        )
+        self.assertEqual(
+            pk.calculate_equities(
+                [
+                    [pk.to_card_mask('AcAd2s3s')],
+                    [pk.to_card_mask('KcKd4s5s')],
+                ],
+                pk.to_card_mask('KhQdJc9s8h'),
+                4,
+                5,
+                pk.deck.standard,
+                [pk.evaluator.omaha, pk.evaluator.omaha_eight_or_better_low],
+                sample_count=1,
+            ),
+            [0, 1],
+        )
+
+        with self.assertRaises(ValueError):
+            self.equities(('AsKs', 'AsQs'), '', 10)
+
+        with self.assertRaises(ValueError):
+            self.equities(('AA', 'KK'), '', 0)
+
+    def test_calculate_hand_strength(self):
+        generator = pk.Generator(0)
+
+        def strength(raw_range, raw_board, sample_count):
+            return pk.calculate_hand_strength(
+                2,
+                pk.parse_range(raw_range),
+                pk.to_card_mask(raw_board),
+                2,
+                5,
+                pk.deck.standard,
+                self.HIGH,
+                sample_count=sample_count,
+                generator=generator,
+            )
+
+        self.assertEqual(strength('3h3c', '3s3d2c2h', 1000), 1)
+        self.assertEqual(strength('AsKs', 'QsJsTs', 1000), 1)
+        self.assertAlmostEqual(strength('AKs', '', 100000), 0.67, delta=0.01)
+
+    def test_calculate_icm(self):
+        self.assertEqual(
+            pk.calculate_icm([70, 30], [50, 30, 20]),
+            (45.17857142857143, 32.25, 22.571428571428573),
+        )
+        self.assertEqual(pk.calculate_icm([50, 30, 20], [100, 100]), (40, 40))
+        self.assertEqual(
+            pk.calculate_icm([50, 30, 20], [100, 0, 100]),
+            (40, 20, 40),
+        )
+        self.assertEqual(pk.calculate_icm([10], [0, 0]), (5, 5))
+        self.assertEqual(pk.calculate_icm(iter([10]), ()), ())
+
+        with self.assertRaises(ValueError):
+            pk.calculate_icm([10], [1, -1])
+
+    @skipUnless(find_spec('pokerkit'), 'PokerKit is not installed.')
+    def test_pokerkit(self):
+        from pokerkit import calculate_icm, parse_range, RankOrder
+
+        def masks(range_):
+            return {
+                sum(
+                    1 << 'A23456789TJQK'.index(c.rank) * 4
+                    + 'cdhs'.index(c.suit)
+                    for c in cards
+                )
+                for cards in range_
+            }
+
+        raw_ranges = (
+            'JJ', 'AK', 'QJs', 'AKo', 'JJ+', 'QT+', 'JTs+', 'JTo+', 'JJ-TT',
+            'JTs-KQs', 'AsKh', '4s5h;2s3s', '22+', 'A2+', 'K9o+', '54s-T9s',
+            '22-77', 'AA+', 'JJs', 'JJo', '10s9s', 'A2s+, KTo+ 66-88',
+        )
+
+        for raw_range in raw_ranges:
+            for order in (RankOrder.STANDARD, RankOrder.REGULAR):
+                self.assertEqual(
+                    pk.parse_range(raw_range, rank_order=''.join(order)),
+                    masks(parse_range(raw_range, rank_order=order)),
+                )
+
+        rng = Random(0)
+
+        for i in range(200):
+            n = rng.randint(1, 6)
+            values = rng.randint if i % 2 else rng.uniform
+            chips = [values(1, 1000) for _ in range(n)]
+            payouts = [rng.randint(1, 100) for _ in range(rng.randint(0, n))]
+
+            self.assertEqual(
+                pk.calculate_icm(payouts, chips),
+                calculate_icm(payouts, chips),
+            )
+
+
 if __name__ == '__main__':
     main()

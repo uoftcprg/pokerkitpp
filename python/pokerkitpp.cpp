@@ -1,3 +1,4 @@
+#include <pokerkit/analysis.h>
 #include <pokerkit/game.h>
 #include <pokerkit/hand.h>
 #include <pokerkit/notation.h>
@@ -16,6 +17,7 @@
 #include <chrono>
 #include <cstdint>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,6 +57,56 @@ static std::string format_cards(Mask card_mask) {
 		throw nb::value_error("invalid card mask");
 
 	return to_string(card_mask);
+}
+
+static std::string format_ranks(std::span<const Rank> rank_order) {
+	std::string s;
+
+	for (auto r : rank_order)
+		s += to_char(r);
+
+	return s;
+}
+
+static std::vector<Rank> parse_ranks(std::string_view rank_order) {
+	std::vector<Rank> rs;
+
+	for (auto c : rank_order) {
+		if (raw_ranks.find(c) == std::string::npos)
+			throw nb::value_error("invalid rank");
+
+		rs.push_back(to_rank(c));
+	}
+
+	return rs;
+}
+
+static Range to_range(nb::handle range) {
+	Range r;
+
+	for (auto cm : range)
+		r.push_back(nb::cast<Mask>(cm));
+
+	return r;
+}
+
+static std::vector<double> to_values(nb::handle values) {
+	std::vector<double> vs;
+
+	for (auto v : values)
+		vs.push_back(nb::cast<double>(v));
+
+	return vs;
+}
+
+template<typename F>
+static auto with_generator(Generator* generator, F f) {
+	if (generator)
+		return f(*generator);
+
+	Generator g{std::random_device{}()};
+
+	return f(g);
 }
 
 template<typename Class, typename Value>
@@ -428,6 +480,22 @@ NB_MODULE(pokerkitpp, m) {
 	deck.attr("numeral211_holdem") = deck::numeral211_holdem;
 	deck.attr("royal_poker") = deck::royal_poker;
 
+	auto ranks = m.def_submodule("ranks");
+
+	ranks.attr("standard") = format_ranks(ranks::standard);
+	ranks.attr("short_deck_holdem") = format_ranks(
+		ranks::short_deck_holdem
+	);
+	ranks.attr("regular") = format_ranks(ranks::regular);
+	ranks.attr("eight_or_better_low") = format_ranks(
+		ranks::eight_or_better_low
+	);
+	ranks.attr("kuhn_poker") = format_ranks(ranks::kuhn_poker);
+	ranks.attr("numeral211_holdem") = format_ranks(
+		ranks::numeral211_holdem
+	);
+	ranks.attr("royal_poker") = format_ranks(ranks::royal_poker);
+
 	nb::enum_<Combination>(m, "Combination")
 		.value("standard", Combination::standard)
 		.value("greek", Combination::greek)
@@ -481,6 +549,131 @@ NB_MODULE(pokerkitpp, m) {
 	add("leduc_holdem", evaluator::leduc_holdem);
 	add("rhode_island_holdem", evaluator::rhode_island_holdem);
 	add("numeral211_holdem", evaluator::numeral211_holdem);
+
+	m.def(
+		"parse_range",
+		[](nb::args raw_ranges, std::string_view rank_order) {
+			std::string s;
+			nb::set range;
+
+			for (auto r : raw_ranges) {
+				s += nb::cast<std::string_view>(r);
+				s += ' ';
+			}
+
+			for (auto cm : parse_range(s, parse_ranks(rank_order)))
+				range.add(cm);
+
+			return range;
+		},
+		"raw_ranges"_a,
+		"rank_order"_a = format_ranks(ranks::standard)
+	);
+	m.def(
+		"calculate_equities",
+		[](
+				nb::iterable hole_ranges,
+				Mask board_card_mask,
+				std::size_t hole_dealing_count,
+				std::size_t board_dealing_count,
+				const std::vector<Mask>& deck,
+				const std::vector<Evaluator>& evaluators,
+				std::size_t sample_count,
+				Generator* generator
+		) {
+			std::vector<Range> rs;
+
+			for (auto r : hole_ranges)
+				rs.push_back(to_range(r));
+
+			nb::gil_scoped_release release;
+
+			return with_generator(generator, [&](Generator& g) {
+				return calculate_equities(
+					rs,
+					board_card_mask,
+					hole_dealing_count,
+					board_dealing_count,
+					deck,
+					evaluators,
+					sample_count,
+					g
+				);
+			});
+		},
+		"hole_ranges"_a,
+		"board_card_mask"_a,
+		"hole_dealing_count"_a,
+		"board_dealing_count"_a,
+		"deck"_a,
+		"evaluators"_a,
+		nb::kw_only(),
+		"sample_count"_a,
+		"generator"_a.none() = nb::none()
+	);
+	m.def(
+		"calculate_hand_strength",
+		[](
+				std::size_t player_count,
+				nb::iterable hole_range,
+				Mask board_card_mask,
+				std::size_t hole_dealing_count,
+				std::size_t board_dealing_count,
+				const std::vector<Mask>& deck,
+				const std::vector<Evaluator>& evaluators,
+				std::size_t sample_count,
+				Generator* generator
+		) {
+			auto r = to_range(hole_range);
+			nb::gil_scoped_release release;
+
+			return with_generator(generator, [&](Generator& g) {
+				return calculate_hand_strength(
+					player_count,
+					r,
+					board_card_mask,
+					hole_dealing_count,
+					board_dealing_count,
+					deck,
+					evaluators,
+					sample_count,
+					g
+				);
+			});
+		},
+		"player_count"_a,
+		"hole_range"_a,
+		"board_card_mask"_a,
+		"hole_dealing_count"_a,
+		"board_dealing_count"_a,
+		"deck"_a,
+		"evaluators"_a,
+		nb::kw_only(),
+		"sample_count"_a,
+		"generator"_a.none() = nb::none()
+	);
+	m.def(
+		"calculate_icm",
+		[](nb::iterable payouts, nb::iterable chips) {
+			auto ps = to_values(payouts);
+			auto cs = to_values(chips);
+			std::vector<double> vs;
+			nb::list icms;
+
+			{
+				nb::gil_scoped_release release;
+
+				vs = calculate_icm(ps, cs);
+			}
+
+			for (auto v : vs)
+				icms.append(v);
+
+			return nb::tuple(icms);
+		},
+		"payouts"_a,
+		"chips"_a
+	);
 
 	nb::enum_<Open>(m, "Open")
 		.value("position", Open::position)
