@@ -355,6 +355,42 @@ void test_evaluator_tables() {
 		}
 }
 
+void test_table_tallies() {
+	std::mt19937_64 g{0};
+	auto es = {
+		evaluator::standard_high,
+		evaluator::standard_low,
+		evaluator::short_deck_holdem,
+		evaluator::eight_or_better_low,
+		evaluator::regular_low,
+	};
+
+	for (const auto& e : es) {
+		const auto& t = *e.table;
+		auto z = t.tally({});
+
+		for (auto i = 0; i < 30000; ++i) {
+			Mask m{};
+
+			while (std::popcount(m) < 1 + i % 9)
+				m |= 1ULL << g() % (rank_count * suit_count);
+
+			auto u = t.tally(m);
+			auto s = z;
+
+			for (auto b : bits(m))
+				s += t.tally(b) - z;
+
+			assert(s == u);
+
+			if (e.low)
+				assert(t.evaluate<true>(m, u) == e(m));
+			else
+				assert(t.evaluate<false>(m, u) == e(m));
+		}
+	}
+}
+
 int main() {
 	test_evaluator_standard_high();
 	test_evaluator_standard_low();
@@ -371,6 +407,7 @@ int main() {
 	test_evaluator_rhode_island_holdem();
 	test_evaluator_numeral211_holdem();
 	test_evaluator_tables();
+	test_table_tallies();
 
 	return 0;
 }

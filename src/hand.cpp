@@ -381,6 +381,19 @@ namespace pokerkit {
 		layout.store(l, std::memory_order_release);
 	}
 
+	Mask Table::tally(Mask card_mask) const {
+		if (layout.load(std::memory_order_acquire) == &empty)
+			build();
+
+		const auto& ts = layout.load(std::memory_order_acquire)->terms;
+		Mask t{};
+
+		for (std::size_t i{}; i < ts.size(); ++i)
+			t += ts[i][card_mask >> 8 * i & 0xFF];
+
+		return t;
+	}
+
 	Hand Table::resolve(Mask card_mask, Mask tally) const {
 		if (layout.load(std::memory_order_acquire) == &empty) {
 			build();

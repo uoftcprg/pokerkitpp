@@ -54,6 +54,11 @@ namespace pokerkit {
 		void build() const;
 		Hand resolve(Mask card_mask, Mask tally) const;
 		Hand enumerate(Mask card_mask) const;
+		template<bool Low> Hand evaluate(
+			const Layout& layout,
+			Mask card_mask,
+			Mask tally
+		) const;
 	public:
 		constexpr Table(const Lookup& lookup, bool low) :
 				lookup{lookup},
@@ -64,6 +69,9 @@ namespace pokerkit {
 				suited{} {
 		}
 
+		Mask tally(Mask card_mask) const;
+		template<bool Low>
+		Hand evaluate(Mask card_mask, Mask tally) const;
 		template<bool Low> Hand evaluate(Mask card_mask) const;
 		Hand operator()(Mask card_mask) const;
 	};
@@ -95,18 +103,13 @@ namespace pokerkit {
 		return (m | m >> 24) & 0xFFFF;
 	}
 
-	template<bool Low> inline Hand Table::evaluate(Mask card_mask) const {
-		const auto& [ts, os, vs, fs] = *layout.load(
-			std::memory_order_acquire
-		);
-		auto l = static_cast<std::uint32_t>(card_mask);
-		auto h = static_cast<std::uint32_t>(card_mask >> 32);
-		auto t = ts[0][l & 0xFF] + ts[1][l >> 8 & 0xFF];
-
-		t += ts[2][l >> 16 & 0xFF] + ts[3][l >> 24];
-		t += ts[4][h & 0xFF] + ts[5][h >> 8 & 0xFF];
-		t += ts[6][h >> 16 & 0xFF] + few;
-
+	template<bool Low> inline Hand Table::evaluate(
+			const Layout& layout,
+			Mask card_mask,
+			Mask tally
+	) const {
+		const auto& [ts, os, vs, fs] = layout;
+		auto t = tally + few;
 		auto k = static_cast<std::uint32_t>(t);
 
 		if (t & check) [[unlikely]] {
@@ -128,6 +131,31 @@ namespace pokerkit {
 				return {};
 
 		return v;
+	}
+
+	template<bool Low> inline Hand Table::evaluate(
+			Mask card_mask,
+			Mask tally
+	) const {
+		return evaluate<Low>(
+			*layout.load(std::memory_order_acquire),
+			card_mask,
+			tally
+		);
+	}
+
+	template<bool Low> inline Hand Table::evaluate(Mask card_mask) const {
+		const auto* p = layout.load(std::memory_order_acquire);
+		const auto& ts = p->terms;
+		auto l = static_cast<std::uint32_t>(card_mask);
+		auto h = static_cast<std::uint32_t>(card_mask >> 32);
+		auto t = ts[0][l & 0xFF] + ts[1][l >> 8 & 0xFF];
+
+		t += ts[2][l >> 16 & 0xFF] + ts[3][l >> 24];
+		t += ts[4][h & 0xFF] + ts[5][h >> 8 & 0xFF];
+		t += ts[6][h >> 16 & 0xFF];
+
+		return evaluate<Low>(*p, card_mask, t);
 	}
 
 	inline Hand Table::operator()(Mask card_mask) const {

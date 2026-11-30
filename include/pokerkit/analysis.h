@@ -5,6 +5,7 @@
 #include <pokerkit/utility.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <random>
 #include <span>
@@ -29,6 +30,16 @@ namespace pokerkit {
 		std::size_t sample_count,
 		const std::function<std::size_t(std::size_t)>& random
 	);
+	std::vector<double> calculate_equities(
+		const std::vector<Range>& hole_ranges,
+		Mask board_card_mask,
+		std::size_t hole_dealing_count,
+		std::size_t board_dealing_count,
+		const std::vector<Mask>& deck,
+		const std::vector<Evaluator>& evaluators,
+		std::size_t sample_count,
+		const std::function<std::uint64_t()>& generator
+	);
 	template<std::uniform_random_bit_generator Generator>
 	std::vector<double> calculate_equities(
 		const std::vector<Range>& hole_ranges,
@@ -51,6 +62,17 @@ namespace pokerkit {
 		const std::vector<Evaluator>& evaluators,
 		std::size_t sample_count,
 		const std::function<std::size_t(std::size_t)>& random
+	);
+	double calculate_hand_strength(
+		std::size_t player_count,
+		const Range& hole_range,
+		Mask board_card_mask,
+		std::size_t hole_dealing_count,
+		std::size_t board_dealing_count,
+		const std::vector<Mask>& deck,
+		const std::vector<Evaluator>& evaluators,
+		std::size_t sample_count,
+		const std::function<std::uint64_t()>& generator
 	);
 	template<std::uniform_random_bit_generator Generator>
 	double calculate_hand_strength(
@@ -81,8 +103,8 @@ namespace pokerkit {
 			std::size_t sample_count,
 			Generator& generator
 	) {
-		auto random = [&](std::size_t n) {
-			std::uniform_int_distribution<std::size_t> d{0, n - 1};
+		auto word = [&] {
+			std::uniform_int_distribution<std::uint64_t> d;
 
 			return d(generator);
 		};
@@ -95,7 +117,7 @@ namespace pokerkit {
 			deck,
 			evaluators,
 			sample_count,
-			random
+			word
 		);
 	}
 
@@ -111,8 +133,8 @@ namespace pokerkit {
 			std::size_t sample_count,
 			Generator& generator
 	) {
-		auto random = [&](std::size_t n) {
-			std::uniform_int_distribution<std::size_t> d{0, n - 1};
+		auto word = [&] {
+			std::uniform_int_distribution<std::uint64_t> d;
 
 			return d(generator);
 		};
@@ -126,7 +148,7 @@ namespace pokerkit {
 			deck,
 			evaluators,
 			sample_count,
-			random
+			word
 		);
 	}
 }

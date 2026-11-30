@@ -6,6 +6,8 @@
 #include <bit>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <functional>
 #include <numeric>
 #include <random>
 #include <stdexcept>
@@ -218,6 +220,39 @@ void test_calculate_equities() {
 	);
 
 	assert((es == std::vector<double>{0.5, 0.5}));
+
+	std::function<std::uint64_t()> f = [&] {
+		return g();
+	};
+
+	es = calculate_equities(
+		{parse_range("AA"), parse_range("22")},
+		{},
+		2,
+		5,
+		deck::standard,
+		high,
+		100000,
+		f
+	);
+
+	assert(std::abs(sum(es) - 1) < 1e-9);
+	assert(std::abs(es[0] - 0.8222) < 0.01);
+
+	Range sixes{to_card_mask("6s"), to_card_mask("6h6d")};
+
+	es = calculate_equities(
+		{sixes, parse_range("AsKs")},
+		to_card_mask("2c3d4h5s7c"),
+		2,
+		5,
+		deck::standard,
+		high,
+		10000,
+		g
+	);
+
+	assert((es == std::vector<double>{1, 0}));
 }
 
 void test_scoops() {

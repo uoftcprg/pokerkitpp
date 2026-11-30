@@ -3,11 +3,17 @@
 #include <pokerkit/hand.h>
 #include <pokerkit/utility.h>
 
+#include <immintrin.h>
+
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 #include <functional>
+#include <limits>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -227,50 +233,6 @@ namespace pokerkit {
 		return false;
 	}
 
-	static Mask select(
-			const std::vector<Range>& hole_ranges,
-			Mask board_card_mask,
-			const std::function<std::size_t(std::size_t)>& random,
-			std::vector<Mask>& hole_card_masks
-	) {
-		Mask m;
-		std::size_t i;
-
-		do {
-			m = board_card_mask;
-
-			for (i = 0; i < hole_ranges.size(); ++i) {
-				const auto& r = hole_ranges[i];
-				auto j = r.size() > 1 ? random(r.size()) : 0;
-				auto cm = r[j];
-
-				if (cm & m)
-					break;
-
-				m |= cm;
-				hole_card_masks[i] = cm;
-			}
-		} while (i < hole_ranges.size());
-
-		return m;
-	}
-
-	static Mask draw(
-			const std::vector<Mask>& deck,
-			const std::function<std::size_t(std::size_t)>& random,
-			Mask& deck_card_mask
-	) {
-		Mask cm;
-
-		do
-			cm = deck[random(deck.size())];
-		while (!(cm & deck_card_mask));
-
-		deck_card_mask &= ~cm;
-
-		return cm;
-	}
-
 	static std::size_t share(
 			const std::vector<Evaluator>& evaluators,
 			const std::vector<Mask>& hole_card_masks,
@@ -355,7 +317,448 @@ namespace pokerkit {
 		return range;
 	}
 
-	std::vector<double> calculate_equities(
+	namespace {
+		using Generator = std::function<std::uint64_t()>;
+		using Bound = std::function<std::size_t(std::size_t)>;
+
+		class Uniform {
+			static constexpr unsigned long long limit{1ULL << 52};
+			const Generator& generator;
+			std::array<std::uint64_t, 64> words;
+			std::size_t index;
+			unsigned long long word;
+			unsigned long long product;
+			bool valid;
+
+			std::uint64_t next();
+			bool check() const;
+		public:
+			Uniform(const Generator& generator) :
+					generator{generator},
+					words{},
+					index{words.size()},
+					word{},
+					product{},
+					valid{} {
+			}
+
+			void begin();
+			std::size_t operator()(std::size_t n);
+			bool end() const;
+		};
+
+		class Bounded {
+			const Bound& random;
+		public:
+			Bounded(const Bound& random) : random{random} {
+			}
+
+			void begin() {
+			}
+
+			std::size_t operator()(std::size_t n) {
+				return random(n);
+			}
+
+			bool end() const {
+				return true;
+			}
+		};
+
+		struct Entry {
+			Mask card_mask;
+			Mask tally;
+		};
+
+		class Dealer {
+			const std::size_t hole_dealing_count;
+			const Mask board_card_mask;
+			const Mask deck_card_mask;
+			std::vector<std::vector<Entry>> ranges;
+			std::vector<std::size_t> variables;
+			std::vector<std::size_t> actives;
+			std::vector<Entry> holes;
+			std::array<std::uint8_t, 64> cards;
+			std::array<std::uint8_t, 64> positions;
+			std::array<Mask, 64> increments;
+			std::size_t size;
+			std::size_t demand;
+			bool check;
+			bool split;
+			Mask base;
+
+			std::size_t need(Mask card_mask) const;
+			bool enough() const;
+		public:
+			Dealer(
+				const std::vector<Range>& hole_ranges,
+				Mask board_card_mask,
+				std::size_t hole_dealing_count,
+				std::size_t board_dealing_count,
+				const std::vector<Mask>& deck
+			);
+
+			void prepare(const Table& table);
+			void fill(std::span<Entry> hands) const;
+			template<typename Random> void operator()(
+				Random& random,
+				std::span<Entry> hands,
+				std::span<Entry> boards
+			);
+		};
+	}
+
+	inline std::uint64_t Uniform::next() {
+		if (index == words.size()) [[unlikely]] {
+			for (auto& w : words)
+				w = generator();
+
+			index = 0;
+		}
+
+		return words[index++];
+	}
+
+	inline bool Uniform::check() const {
+		return word >= product || word >= -product % product;
+	}
+
+	inline void Uniform::begin() {
+		word = next();
+		product = 1;
+		valid = true;
+	}
+
+	inline std::size_t Uniform::operator()(std::size_t n) {
+		unsigned long long h;
+		auto p = _mulx_u64(product, n, &h);
+
+		if (h || p > limit) [[unlikely]] {
+			valid = valid && check();
+			word = next();
+			p = n;
+		}
+
+		word = _mulx_u64(word, n, &h);
+		product = p;
+
+		return h;
+	}
+
+	inline bool Uniform::end() const {
+		return valid && check();
+	}
+
+	inline std::size_t Dealer::need(Mask card_mask) const {
+		auto k = hole_dealing_count - card_count(card_mask);
+
+		return k + card_count(card_mask & deck_card_mask);
+	}
+
+	inline bool Dealer::enough() const {
+		auto k = demand;
+
+		for (const auto& h : holes)
+			k += need(h.card_mask);
+
+		return card_count(deck_card_mask) >= k;
+	}
+
+	Dealer::Dealer(
+			const std::vector<Range>& hole_ranges,
+			Mask board_card_mask,
+			std::size_t hole_dealing_count,
+			std::size_t board_dealing_count,
+			const std::vector<Mask>& deck
+	) :
+			hole_dealing_count{hole_dealing_count},
+			board_card_mask{board_card_mask},
+			deck_card_mask{mask_bits(deck) & ~board_card_mask},
+			ranges(hole_ranges.size()),
+			variables{},
+			actives{},
+			holes(hole_ranges.size()),
+			cards{},
+			positions{},
+			increments{},
+			size{},
+			demand{},
+			check{},
+			split{},
+			base{} {
+		auto n = hole_ranges.size();
+		auto fm = board_card_mask;
+		std::vector<bool> fixed(n);
+		std::size_t s{};
+
+		demand = board_dealing_count - card_count(board_card_mask);
+
+		for (std::size_t i{}; i < n; ++i)
+			for (auto cm : hole_ranges[i])
+				if (!(cm & board_card_mask))
+					ranges[i].push_back({cm, {}});
+
+		for (auto changed = true; changed;) {
+			changed = false;
+
+			for (std::size_t i{}; i < n; ++i) {
+				if (fixed[i])
+					continue;
+
+				std::erase_if(ranges[i], [&](const Entry& e) {
+					return e.card_mask & fm;
+				});
+
+				if (ranges[i].size() == 1) {
+					fixed[i] = changed = true;
+					fm |= ranges[i][0].card_mask;
+				}
+			}
+		}
+
+		for (std::size_t i{}; i < n; ++i) {
+			auto f = ranges[i][0].card_mask;
+			auto a = !fixed[i];
+			std::size_t t{};
+
+			for (const auto& e : ranges[i]) {
+				auto k = card_count(e.card_mask);
+
+				t = std::max(t, need(e.card_mask));
+				a = a || k < hole_dealing_count;
+				split = split || k != card_count(f);
+				split = split || need(e.card_mask) != need(f);
+			}
+
+			if (!fixed[i])
+				variables.push_back(i);
+
+			if (a)
+				actives.push_back(i);
+
+			holes[i] = ranges[i][0];
+			s += t;
+		}
+
+		for (auto m = deck_card_mask & ~fm; m;) {
+			auto o = std::bit_width(m) - 1;
+
+			m ^= Mask{1} << o;
+			positions[o] = static_cast<std::uint8_t>(size);
+			cards[size++] = static_cast<std::uint8_t>(o);
+		}
+
+		check = card_count(deck_card_mask) < demand + s;
+	}
+
+	void Dealer::prepare(const Table& table) {
+		auto z = table.tally({});
+
+		for (std::size_t i{}; i < size; ++i) {
+			auto o = cards[i];
+
+			increments[o] = table.tally(Mask{1} << o) - z;
+		}
+
+		for (std::size_t i{}; i < ranges.size(); ++i) {
+			for (auto& e : ranges[i])
+				e.tally = table.tally(e.card_mask) - z;
+
+			holes[i] = ranges[i][0];
+		}
+
+		base = table.tally(board_card_mask);
+	}
+
+	void Dealer::fill(std::span<Entry> hands) const {
+		for (std::size_t i{}; i < hands.size(); i += holes.size())
+			std::ranges::copy(holes, hands.begin() + i);
+	}
+
+	template<typename Random> void Dealer::operator()(
+			Random& random,
+			std::span<Entry> hands,
+			std::span<Entry> boards
+	) {
+		auto n = holes.size();
+		auto redeal = false;
+		Mask um{};
+
+		for (std::size_t i{}; i < boards.size();) {
+			if (!redeal) {
+				auto j = variables.begin();
+
+				um = {};
+				random.begin();
+
+				for (; j != variables.end(); ++j) {
+					const auto& r = ranges[*j];
+					const auto& e = r[random(r.size())];
+
+					if (e.card_mask & um)
+						break;
+
+					um |= e.card_mask;
+					holes[*j] = e;
+				}
+
+				if (j != variables.end())
+					continue;
+				else if (split && !random.end())
+					continue;
+				else if (check && !enough()) {
+					if (split || random.end())
+						throw std::invalid_argument{
+							"not enough cards"
+						};
+
+					continue;
+				}
+			}
+
+			if (split)
+				random.begin();
+
+			auto cs = cards;
+			auto z = size;
+			auto draw = [&] {
+				auto j = random(z);
+				auto o = cs[j];
+
+				cs[j] = cs[--z];
+
+				return o;
+			};
+
+			for (auto m = um & deck_card_mask; m; m &= m - 1)
+				cs[positions[std::countr_zero(m)]] = cs[--z];
+
+			for (auto j : actives) {
+				auto [h, t] = holes[j];
+				auto k = card_count(h);
+
+				for (; k < hole_dealing_count; ++k) {
+					auto o = draw();
+
+					h |= Mask{1} << o;
+					t += increments[o];
+				}
+
+				hands[i * n + j] = {h, t};
+			}
+
+			auto bm = board_card_mask;
+			auto bt = base;
+
+			for (auto k = demand; k; --k) {
+				auto o = draw();
+
+				bm |= Mask{1} << o;
+				bt += increments[o];
+			}
+
+			auto done = random.end();
+
+			boards[i] = {bm, bt};
+			i += done;
+			redeal = split && !done;
+		}
+	}
+
+	template<bool Low, typename Random> static void simulate(
+			const Table& table,
+			Dealer& dealer,
+			std::size_t sample_count,
+			Random& random,
+			std::vector<double>& equities
+	) {
+		constexpr auto none = std::numeric_limits<Value>::min();
+		constexpr std::size_t width{64};
+		auto n = equities.size();
+		std::vector<Entry> hs(width * n);
+		std::vector<Entry> bs(width);
+		std::vector<Value> vs(n);
+		std::vector<std::size_t> ws(n);
+		auto tie = [&](Value v, std::size_t w) {
+			for (std::size_t i{}; i < n; ++i)
+				if (vs[i] == v)
+					equities[i] += 1.0 / w;
+		};
+
+		dealer.fill(hs);
+
+		for (std::size_t i{}; i < sample_count; ++i) {
+			auto j = i % width;
+			auto v = none;
+			std::size_t w{};
+			std::size_t l{};
+
+			if (!j) {
+				auto m = std::min(width, sample_count - i);
+
+				dealer(random, hs, {bs.begin(), m});
+			}
+
+			auto [bm, bt] = bs[j];
+
+			for (std::size_t k{}; k < n; ++k) {
+				auto [h, t] = hs[j * n + k];
+				auto e = table.evaluate<Low>(h | bm, t + bt);
+
+				vs[k] = e ? *e : none;
+				v = std::max(v, vs[k]);
+			}
+
+			if (v == none)
+				throw std::invalid_argument{
+					"no qualifying hands"
+				};
+
+			for (std::size_t k{}; k < n; ++k) {
+				w += vs[k] == v;
+				l = vs[k] == v ? k : l;
+			}
+
+			if (w == 1)
+				++ws[l];
+			else
+				tie(v, w);
+		}
+
+		for (std::size_t i{}; i < n; ++i)
+			equities[i] += ws[i];
+	}
+
+	template<typename Random> static void simulate(
+			const std::vector<Evaluator>& evaluators,
+			Dealer& dealer,
+			std::size_t sample_count,
+			Random& random,
+			std::vector<double>& equities
+	) {
+		auto n = equities.size();
+		std::vector<Entry> es(n);
+		std::vector<Mask> cms(n);
+		std::vector<Hand> hs(n);
+		std::vector<double> ss(n);
+		Entry b;
+
+		dealer.fill(es);
+
+		for (std::size_t i{}; i < sample_count; ++i) {
+			dealer(random, es, {&b, 1});
+
+			for (std::size_t j{}; j < n; ++j)
+				cms[j] = es[j].card_mask;
+
+			auto q = share(evaluators, cms, b.card_mask, hs, ss);
+
+			for (std::size_t j{}; j < n; ++j)
+				equities[j] += ss[j] / q;
+		}
+	}
+
+	template<typename Random> static std::vector<double> estimate(
 			const std::vector<Range>& hole_ranges,
 			Mask board_card_mask,
 			std::size_t hole_dealing_count,
@@ -363,9 +766,10 @@ namespace pokerkit {
 			const std::vector<Mask>& deck,
 			const std::vector<Evaluator>& evaluators,
 			std::size_t sample_count,
-			const std::function<std::size_t(std::size_t)>& random
+			Random random
 	) {
 		const auto& rs = hole_ranges;
+		const auto& vs = evaluators;
 		auto n = rs.size();
 		auto c = card_count(board_card_mask);
 		std::size_t m{};
@@ -387,44 +791,88 @@ namespace pokerkit {
 		else if (!sample_count)
 			throw std::invalid_argument{"no samples"};
 
-		auto dm = mask_bits(deck);
-		std::vector<Mask> cs;
-		std::vector<Mask> hs(n);
-		std::vector<Hand> vs(n);
-		std::vector<double> ss(n);
+		Dealer d{
+			rs,
+			board_card_mask,
+			hole_dealing_count,
+			board_dealing_count,
+			deck,
+		};
+		const Table* t{};
 
-		for (auto b : bits(dm))
-			cs.push_back(b);
+		if (vs.size() == 1)
+			if (vs[0].combination == Combination::standard)
+				t = vs[0].table;
 
-		for (std::size_t i{}; i < sample_count; ++i) {
-			auto um = select(rs, board_card_mask, random, hs);
-			auto am = dm & ~um;
-			auto bm = board_card_mask;
-			auto k = board_dealing_count - c;
-
-			for (auto h : hs)
-				k += hole_dealing_count - card_count(h);
-
-			if (card_count(am) < k)
-				throw std::invalid_argument{"not enough cards"};
-
-			for (auto& h : hs)
-				while (card_count(h) < hole_dealing_count)
-					h |= draw(cs, random, am);
-
-			while (card_count(bm) < board_dealing_count)
-				bm |= draw(cs, random, am);
-
-			auto q = share(evaluators, hs, bm, vs, ss);
-
-			for (std::size_t j{}; j < n; ++j)
-				es[j] += ss[j] / q;
-		}
+		if (!t)
+			simulate(vs, d, sample_count, random, es);
+		else if (d.prepare(*t); vs[0].low)
+			simulate<true>(*t, d, sample_count, random, es);
+		else
+			simulate<false>(*t, d, sample_count, random, es);
 
 		for (auto& e : es)
 			e /= sample_count;
 
 		return es;
+	}
+
+	std::vector<double> calculate_equities(
+			const std::vector<Range>& hole_ranges,
+			Mask board_card_mask,
+			std::size_t hole_dealing_count,
+			std::size_t board_dealing_count,
+			const std::vector<Mask>& deck,
+			const std::vector<Evaluator>& evaluators,
+			std::size_t sample_count,
+			const std::function<std::size_t(std::size_t)>& random
+	) {
+		return estimate(
+			hole_ranges,
+			board_card_mask,
+			hole_dealing_count,
+			board_dealing_count,
+			deck,
+			evaluators,
+			sample_count,
+			Bounded{random}
+		);
+	}
+
+	std::vector<double> calculate_equities(
+			const std::vector<Range>& hole_ranges,
+			Mask board_card_mask,
+			std::size_t hole_dealing_count,
+			std::size_t board_dealing_count,
+			const std::vector<Mask>& deck,
+			const std::vector<Evaluator>& evaluators,
+			std::size_t sample_count,
+			const std::function<std::uint64_t()>& generator
+	) {
+		return estimate(
+			hole_ranges,
+			board_card_mask,
+			hole_dealing_count,
+			board_dealing_count,
+			deck,
+			evaluators,
+			sample_count,
+			Uniform{generator}
+		);
+	}
+
+	static std::vector<Range> opponents(
+			std::size_t player_count,
+			const Range& hole_range
+	) {
+		std::vector<Range> hole_ranges(
+			player_count ? player_count - 1 : 0,
+			Range{0}
+		);
+
+		hole_ranges.push_back(hole_range);
+
+		return hole_ranges;
 	}
 
 	double calculate_hand_strength(
@@ -438,15 +886,8 @@ namespace pokerkit {
 			std::size_t sample_count,
 			const std::function<std::size_t(std::size_t)>& random
 	) {
-		std::vector<Range> hole_ranges(
-			player_count ? player_count - 1 : 0,
-			Range{0}
-		);
-
-		hole_ranges.push_back(hole_range);
-
 		return calculate_equities(
-			hole_ranges,
+			opponents(player_count, hole_range),
 			board_card_mask,
 			hole_dealing_count,
 			board_dealing_count,
@@ -454,6 +895,29 @@ namespace pokerkit {
 			evaluators,
 			sample_count,
 			random
+		).back();
+	}
+
+	double calculate_hand_strength(
+			std::size_t player_count,
+			const Range& hole_range,
+			Mask board_card_mask,
+			std::size_t hole_dealing_count,
+			std::size_t board_dealing_count,
+			const std::vector<Mask>& deck,
+			const std::vector<Evaluator>& evaluators,
+			std::size_t sample_count,
+			const std::function<std::uint64_t()>& generator
+	) {
+		return calculate_equities(
+			opponents(player_count, hole_range),
+			board_card_mask,
+			hole_dealing_count,
+			board_dealing_count,
+			deck,
+			evaluators,
+			sample_count,
+			generator
 		).back();
 	}
 
