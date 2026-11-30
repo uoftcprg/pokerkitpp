@@ -2,7 +2,9 @@
 #include <pokerkit/utility.h>
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
+#include <random>
 
 using namespace pokerkit;
 
@@ -316,6 +318,43 @@ void test_evaluator_numeral211_holdem() {
 	assert(std::ranges::is_sorted(hs));
 }
 
+void test_evaluator_tables() {
+	std::mt19937_64 g{0};
+	auto evaluate = [](const Evaluator& e, Mask card_mask) {
+		Hand h;
+
+		for (auto m : submasks(card_mask & e.lookup.card_mask(), 5))
+			if (auto v = e.lookup.find(m)) {
+				auto w = e.low ? -*v : *v;
+
+				h = std::max(h.value_or(w), w);
+			}
+
+		return h;
+	};
+	auto es = {
+		evaluator::standard_high,
+		evaluator::standard_low,
+		evaluator::short_deck_holdem,
+		evaluator::eight_or_better_low,
+		evaluator::regular_low,
+	};
+
+	for (const auto& e : es)
+		for (auto i = 0; i < 30000; ++i) {
+			Mask m{};
+			auto s = mask(to_suit(g() % suit_count));
+
+			while (i % 2 && std::popcount(m) < 5)
+				m |= mask(to_rank(g() % rank_count)) * s;
+
+			while (std::popcount(m) < 5 + i % 3)
+				m |= 1ULL << g() % (rank_count * suit_count);
+
+			assert(e(m) == evaluate(e, m));
+		}
+}
+
 int main() {
 	test_evaluator_standard_high();
 	test_evaluator_standard_low();
@@ -331,6 +370,7 @@ int main() {
 	test_evaluator_leduc_holdem();
 	test_evaluator_rhode_island_holdem();
 	test_evaluator_numeral211_holdem();
+	test_evaluator_tables();
 
 	return 0;
 }
