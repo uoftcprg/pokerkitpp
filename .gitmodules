@@ -4,3 +4,6 @@
 [submodule "lib/phs-dataset"]
 	path = lib/phs-dataset
 	url = https://github.com/uoftcprg/phs-dataset.git
+[submodule "lib/OMPEval"]
+	path = lib/OMPEval
+	url = https://github.com/uoftcprg/OMPEval.git

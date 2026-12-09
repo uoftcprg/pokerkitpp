@@ -1,0 +1,29 @@
+task,scenario,implementation,samples_per_second,estimate
+equity,"AKs vs QQ, preflop",PokerKit++,2.73779e+07,0.460660
+equity,"AKs vs QQ, preflop",OMPEval,3.45296e+07,0.460499
+equity,"AhKh vs QsQd vs JcTc, preflop",PokerKit++,3.69889e+07,0.402296
+equity,"AhKh vs QsQd vs JcTc, preflop",OMPEval,2.68321e+07,0.401970
+equity,"TT+,AQs+,AKo vs 77+,A9s+,KTs+,QJs,AJo+,KQo, preflop",PokerKit++,2.40273e+07,0.622099
+equity,"TT+,AQs+,AKo vs 77+,A9s+,KTs+,QJs,AJo+,KQo, preflop",OMPEval,3.58674e+07,0.622670
+equity,"AhKh vs QsQd, flop Qh7h2c",PokerKit++,4.79062e+07,0.255990
+equity,"AhKh vs QsQd, flop Qh7h2c",OMPEval,4.96017e+07,0.255584
+strength,"AKs vs 1 random hand, preflop",PokerKit++,2.60832e+07,0.670466
+strength,"AKs vs 1 random hand, preflop",OMPEval,3.56943e+07,0.670404
+strength,"AhKh vs 2 random hands, flop Qh7h2c",PokerKit++,2.9841e+07,0.592422
+strength,"AhKh vs 2 random hands, flop Qh7h2c",OMPEval,2.88738e+07,0.593002
+strength,"72o vs 5 random hands, preflop",PokerKit++,1.34362e+07,0.085716
+strength,"72o vs 5 random hands, preflop",OMPEval,1.47599e+07,0.086078
+equity,"AKs vs QQ, preflop",PokerKit++ (Python bindings),2.8485e+07,0.459835
+equity,"AKs vs QQ, preflop",PokerKit,2204.31,0.466250
+equity,"AhKh vs QsQd vs JcTc, preflop",PokerKit++ (Python bindings),3.85097e+07,0.400897
+equity,"AhKh vs QsQd vs JcTc, preflop",PokerKit,1460.21,0.391500
+equity,"TT+,AQs+,AKo vs 77+,A9s+,KTs+,QJs,AJo+,KQo, preflop",PokerKit++ (Python bindings),2.40923e+07,0.623193
+equity,"TT+,AQs+,AKo vs 77+,A9s+,KTs+,QJs,AJo+,KQo, preflop",PokerKit,2019.1,0.611500
+equity,"AhKh vs QsQd, flop Qh7h2c",PokerKit++ (Python bindings),4.81513e+07,0.257165
+equity,"AhKh vs QsQd, flop Qh7h2c",PokerKit,2215.21,0.244000
+strength,"AKs vs 1 random hand, preflop",PokerKit++ (Python bindings),2.74857e+07,0.670810
+strength,"AKs vs 1 random hand, preflop",PokerKit,2139.74,0.681250
+strength,"AhKh vs 2 random hands, flop Qh7h2c",PokerKit++ (Python bindings),3.00204e+07,0.593339
+strength,"AhKh vs 2 random hands, flop Qh7h2c",PokerKit,1456.47,0.595667
+strength,"72o vs 5 random hands, preflop",PokerKit++ (Python bindings),1.34691e+07,0.085875
+strength,"72o vs 5 random hands, preflop",PokerKit,718.193,0.094083

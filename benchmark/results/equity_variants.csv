@@ -1,0 +1,19 @@
+variant,scenario,implementation,samples_per_second,estimate
+Texas hold'em,AsKs vs 1 random hand,PokerKit++ (Python bindings),2.88914e+07,0.669864
+Texas hold'em,AsKs vs 1 random hand,PokerKit,1933.18,0.689750
+Short-deck hold'em,AsKs vs 1 random hand,PokerKit++ (Python bindings),3.22419e+07,0.611761
+Short-deck hold'em,AsKs vs 1 random hand,PokerKit,1985.38,0.609250
+Omaha hold'em,AsKsQdJd vs 1 random hand,PokerKit++ (Python bindings),810038,0.611062
+Omaha hold'em,AsKsQdJd vs 1 random hand,PokerKit,567.539,0.619000
+Omaha hi/lo-8,AsAd2s3d vs 1 random hand,PokerKit++ (Python bindings),625669,0.725606
+Omaha hi/lo-8,AsAd2s3d vs 1 random hand,PokerKit,340.503,0.726625
+Seven card stud,AsAhKd vs 2 random hands,PokerKit++ (Python bindings),1.62796e+07,0.609016
+Seven card stud,AsAhKd vs 2 random hands,PokerKit,1322.27,0.604000
+Seven card stud hi/lo-8,As2s3d vs 2 random hands,PokerKit++ (Python bindings),4.91651e+06,0.441098
+Seven card stud hi/lo-8,As2s3d vs 2 random hands,PokerKit,786.042,0.432625
+Razz,As2s3d vs 2 random hands,PokerKit++ (Python bindings),1.45354e+07,0.617866
+Razz,As2s3d vs 2 random hands,PokerKit,1281.32,0.625000
+2-7 lowball draw,2s3d4c7h vs 1 random hand,PokerKit++ (Python bindings),2.50084e+07,0.805520
+2-7 lowball draw,2s3d4c7h vs 1 random hand,PokerKit,21419,0.811750
+Badugi,As2d3c vs 1 random hand,PokerKit++ (Python bindings),2.39321e+06,0.945997
+Badugi,As2d3c vs 1 random hand,PokerKit,6564.27,0.950000

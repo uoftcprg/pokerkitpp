@@ -1,0 +1,3 @@
+game,implementation,players,hands_per_second,actions_per_hand
+NoLimitTexasHoldem,PokerKit++,6,647412,7.836
+NoLimitTexasHoldem,OpenSpiel (C++ loop),6,39341.7,7.841

@@ -1,0 +1,86 @@
+game,implementation,players,hands_per_second,actions_per_hand
+FixedLimitTexasHoldem,PokerKit++,6,503868,19.79
+HeadsUpFixedLimitTexasHoldem,PokerKit++,2,1.13257e+06,5.33
+NoLimitTexasHoldem,PokerKit++,6,574142,14.39
+NoLimitRoyalHoldem,PokerKit++,4,803303,10.35
+NoLimitShortDeckHoldem,PokerKit++,6,598894,14.4
+PotLimitOmahaHoldem,PokerKit++,6,292562,19.08
+FixedLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit++,6,284368,19.79
+PotLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit++,6,266079,19.08
+PotLimitBigOHoldemHighLowSplitEightOrBetter,PokerKit++,6,215149,19.08
+NoLimitTexasHoldemBombPot,PokerKit++,6,590647,15.07
+PotLimitOmahaHoldemBombPot,PokerKit++,6,264668,19.24
+PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot,PokerKit++,6,240860,19.24
+PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot,PokerKit++,6,186637,19.24
+FixedLimitSevenCardStud,PokerKit++,6,370336,22.88
+FixedLimitSevenCardStudHighLowSplitEightOrBetter,PokerKit++,6,362589,22.88
+FixedLimitSevenCardStudHighLowSplitRegular,PokerKit++,6,369843,22.88
+FixedLimitRazz,PokerKit++,6,377029,22.88
+NoLimitDeuceToSevenLowballSingleDraw,PokerKit++,6,505198,14.78
+NoLimitFiveCardSingleDraw,PokerKit++,6,503452,14.78
+FixedLimitDeuceToSevenLowballTripleDraw,PokerKit++,6,323193,28.48
+FixedLimitAceToFiveLowballTripleDraw,PokerKit++,6,321995,28.48
+FixedLimitBadugi,PokerKit++,6,304028,28.49
+FixedLimitBadacey,PokerKit++,6,252482,28.48
+KuhnPoker,PokerKit++,2,2.04541e+06,2.16
+LeducHoldem,PokerKit++,2,1.55867e+06,4.176
+RhodeIslandHoldem,PokerKit++,2,1.10894e+06,5.874
+RoyalRhodeIslandHoldem,PokerKit++,2,1.23953e+06,5.88
+Numeral211Holdem,PokerKit++,2,1.15903e+06,5.879
+FixedLimitTexasHoldem,PokerKit++ (Python bindings),6,118716,19.77
+HeadsUpFixedLimitTexasHoldem,PokerKit++ (Python bindings),2,323480,5.307
+NoLimitTexasHoldem,PokerKit++ (Python bindings),6,146859,14.43
+NoLimitRoyalHoldem,PokerKit++ (Python bindings),4,198138,10.31
+NoLimitShortDeckHoldem,PokerKit++ (Python bindings),6,152666,14.43
+PotLimitOmahaHoldem,PokerKit++ (Python bindings),6,103098,19.13
+FixedLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit++ (Python bindings),6,99531.1,19.77
+PotLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit++ (Python bindings),6,99364.9,19.13
+PotLimitBigOHoldemHighLowSplitEightOrBetter,PokerKit++ (Python bindings),6,90935.8,19.13
+NoLimitTexasHoldemBombPot,PokerKit++ (Python bindings),6,146757,15.11
+PotLimitOmahaHoldemBombPot,PokerKit++ (Python bindings),6,98533.3,19.29
+PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot,PokerKit++ (Python bindings),6,94372.4,19.29
+PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot,PokerKit++ (Python bindings),6,83688.1,19.29
+FixedLimitSevenCardStud,PokerKit++ (Python bindings),6,99412.4,22.91
+FixedLimitSevenCardStudHighLowSplitEightOrBetter,PokerKit++ (Python bindings),6,98862.4,22.91
+FixedLimitSevenCardStudHighLowSplitRegular,PokerKit++ (Python bindings),6,98768.5,22.91
+FixedLimitRazz,PokerKit++ (Python bindings),6,99162.3,22.91
+NoLimitDeuceToSevenLowballSingleDraw,PokerKit++ (Python bindings),6,95083.4,14.8
+NoLimitFiveCardSingleDraw,PokerKit++ (Python bindings),6,95618,14.8
+FixedLimitDeuceToSevenLowballTripleDraw,PokerKit++ (Python bindings),6,48599.5,28.52
+FixedLimitAceToFiveLowballTripleDraw,PokerKit++ (Python bindings),6,48284.6,28.52
+FixedLimitBadugi,PokerKit++ (Python bindings),6,51212,28.49
+FixedLimitBadacey,PokerKit++ (Python bindings),6,45786.6,28.52
+KuhnPoker,PokerKit++ (Python bindings),2,581890,2.159
+LeducHoldem,PokerKit++ (Python bindings),2,400634,4.173
+RhodeIslandHoldem,PokerKit++ (Python bindings),2,310398,5.884
+RoyalRhodeIslandHoldem,PokerKit++ (Python bindings),2,319143,5.884
+Numeral211Holdem,PokerKit++ (Python bindings),2,309477,5.887
+FixedLimitTexasHoldem,PokerKit,6,203.624,20.27
+HeadsUpFixedLimitTexasHoldem,PokerKit,2,579.023,5.433
+NoLimitTexasHoldem,PokerKit,6,188.648,14.36
+NoLimitRoyalHoldem,PokerKit,4,273.389,10.21
+NoLimitShortDeckHoldem,PokerKit,6,190.047,14.36
+PotLimitOmahaHoldem,PokerKit,6,80.1233,19.13
+FixedLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit,6,56.3167,20.27
+PotLimitOmahaHoldemHighLowSplitEightOrBetter,PokerKit,6,56.2339,19.13
+PotLimitBigOHoldemHighLowSplitEightOrBetter,PokerKit,6,34.7854,19.13
+NoLimitTexasHoldemBombPot,PokerKit,6,154.288,14.98
+PotLimitOmahaHoldemBombPot,PokerKit,6,63.1588,19.27
+PotLimitOmahaHoldemHighLowSplitEightOrBetterBombPot,PokerKit,6,42.4417,19.27
+PotLimitBigOHoldemHighLowSplitEightOrBetterBombPot,PokerKit,6,26.4697,19.27
+FixedLimitSevenCardStud,PokerKit,6,202.554,23.07
+FixedLimitSevenCardStudHighLowSplitEightOrBetter,PokerKit,6,164.674,23.07
+FixedLimitSevenCardStudHighLowSplitRegular,PokerKit,6,128.829,23.07
+FixedLimitRazz,PokerKit,6,204.939,23.07
+NoLimitDeuceToSevenLowballSingleDraw,PokerKit,6,500.717,14.57
+NoLimitFiveCardSingleDraw,PokerKit,6,496.42,14.57
+FixedLimitDeuceToSevenLowballTripleDraw,PokerKit,6,359.877,28.39
+FixedLimitAceToFiveLowballTripleDraw,PokerKit,6,359.117,28.39
+FixedLimitBadugi,PokerKit,6,304.079,28.16
+FixedLimitBadacey,PokerKit,6,200.937,28.39
+KuhnPoker,PokerKit,2,2342.5,2.13
+LeducHoldem,PokerKit,2,1658.87,4.103
+RhodeIslandHoldem,PokerKit,2,1221.34,5.82
+RoyalRhodeIslandHoldem,PokerKit,2,1334.86,5.82
+Numeral211Holdem,PokerKit,2,1248.51,5.84
+NoLimitTexasHoldem,OpenSpiel,6,13696.5,14.37

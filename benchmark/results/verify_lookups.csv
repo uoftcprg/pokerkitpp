@@ -1,0 +1,12 @@
+lookup,sets,hands,strengths,mismatches
+standard,2893163,2598960,7462,0
+standard2,2893163,2598960,7462,0
+short_deck_holdem,2893163,376992,1404,0
+eight_or_better,2893163,57344,56,0
+regular,2893163,2598960,6175,0
+badugi,2893163,25012,1092,0
+standard_badugi,2893163,25012,1092,0
+kuhn_poker,2893163,12,3,0
+leduc_holdem,2893163,66,6,0
+rhode_island_holdem,2893163,22100,741,0
+numeral211_holdem,2893163,9880,340,0

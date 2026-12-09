@@ -1,0 +1,43 @@
+hand_type,implementation,evaluations_per_second
+Standard high (2 + 5 cards),PokerKit++,2.69997e+08
+Standard low (5 cards),PokerKit++,2.96495e+08
+Short-deck hold'em (2 + 5 cards),PokerKit++,2.78102e+08
+Eight-or-better low (7 cards),PokerKit++,8.74086e+07
+Regular low (7 cards),PokerKit++,2.68952e+08
+Greek hold'em (2 + 5 cards),PokerKit++,1.0792e+07
+Omaha hold'em (4 + 5 cards),PokerKit++,1.84898e+06
+Omaha eight-or-better low (4 + 5 cards),PokerKit++,1.06621e+07
+Badugi (4 cards),PokerKit++,5.82439e+06
+Standard badugi (4 cards),PokerKit++,5.83609e+06
+Kuhn poker (1 card),PokerKit++,9.58811e+07
+Leduc hold'em (1 + 1 cards),PokerKit++,9.59285e+07
+Rhode Island hold'em (1 + 2 cards),PokerKit++,9.04526e+07
+Numeral211 hold'em (1 + 2 cards),PokerKit++,9.43238e+07
+Standard high (2 + 5 cards),PokerKit++ (Python bindings),8.88656e+06
+Standard high (2 + 5 cards),PokerKit,4576.58
+Standard low (5 cards),PokerKit++ (Python bindings),9.21546e+06
+Standard low (5 cards),PokerKit,199159
+Short-deck hold'em (2 + 5 cards),PokerKit++ (Python bindings),8.84233e+06
+Short-deck hold'em (2 + 5 cards),PokerKit,4385.25
+Eight-or-better low (7 cards),PokerKit++ (Python bindings),9.61279e+06
+Eight-or-better low (7 cards),PokerKit,7878.03
+Regular low (7 cards),PokerKit++ (Python bindings),9.18944e+06
+Regular low (7 cards),PokerKit,4483.48
+Greek hold'em (2 + 5 cards),PokerKit++ (Python bindings),4.75536e+06
+Greek hold'em (2 + 5 cards),PokerKit,8115.8
+Omaha hold'em (4 + 5 cards),PokerKit++ (Python bindings),1.42552e+06
+Omaha hold'em (4 + 5 cards),PokerKit,1317.19
+Omaha eight-or-better low (4 + 5 cards),PokerKit++ (Python bindings),5.2376e+06
+Omaha eight-or-better low (4 + 5 cards),PokerKit,2101.47
+Badugi (4 cards),PokerKit++ (Python bindings),3.40379e+06
+Badugi (4 cards),PokerKit,17469.7
+Standard badugi (4 cards),PokerKit++ (Python bindings),3.38662e+06
+Standard badugi (4 cards),PokerKit,16975.5
+Kuhn poker (1 card),PokerKit++ (Python bindings),9.71055e+06
+Kuhn poker (1 card),PokerKit,228686
+Leduc hold'em (1 + 1 cards),PokerKit++ (Python bindings),9.55115e+06
+Leduc hold'em (1 + 1 cards),PokerKit,220535
+Rhode Island hold'em (1 + 2 cards),PokerKit++ (Python bindings),8.37066e+06
+Rhode Island hold'em (1 + 2 cards),PokerKit,209193
+Numeral211 hold'em (1 + 2 cards),PokerKit++ (Python bindings),8.81123e+06
+Numeral211 hold'em (1 + 2 cards),PokerKit,211739
